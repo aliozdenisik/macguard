@@ -12,7 +12,7 @@
 - [x] If camera permission is denied, camera capture fails/times out, or image upload fails, immediately falls back to sending a text-only priority `5` **Alert** so warning delivery is never blocked.
 - [x] Network or upload failures never block or stall the guard lifecycle (arming, disarming, cooldown, or siren).
 - [x] Automated `swift test` suite via `SystemBoundary` verifies: JPEG attachment dispatch on capture success, immediate text-only fallback on capture failure/timeout, fallback on upload failure, and fresh snapshots on post-cooldown re-alerts.
-- [ ] Live smoke test on the target Mac and Android phone confirms JPEG attachment arrives and renders cleanly while the phone is locked.
+- [x] Live smoke test on the target Mac and Android phone confirms JPEG attachment arrives and renders cleanly while the phone is locked.
 
 ## References
 - https://docs.ntfy.sh/publish/

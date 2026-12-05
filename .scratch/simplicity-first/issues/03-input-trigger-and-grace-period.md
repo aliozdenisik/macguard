@@ -12,4 +12,4 @@
 - [x] If the 5-second **Grace Period** expires while still locked, fires a priority `5` **Alert** identifying input activity as the trigger reason (subject to the 10-second **Alert Cooldown**).
 - [x] Any **Instant Trigger** received during an active **Grace Period** immediately preempts the countdown and fires a priority `5` **Alert**.
 - [x] Automated `swift test` suite via `SystemBoundary` verifies: Grace Period start on input, silent disarm before 5 seconds, Alert firing at 5 seconds, and immediate preemption by an Instant Trigger.
-- [ ] Live smoke test on the target Mac confirms input activity detection works reliably while the screen is locked without capturing keystroke contents.
+- [x] Live smoke test on the target Mac confirms input activity detection works reliably while the screen is locked without capturing keystroke contents.

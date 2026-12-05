@@ -14,7 +14,7 @@
 - [x] Genuine security **Alerts** use `ntfy` priority `5` (`urgent`); test alerts clearly identify themselves as test messages.
 - [x] Network failures (offline, timeout, non-2xx responses) are handled asynchronously without crashing or blocking the app or guard lifecycle.
 - [x] Establishes the single `SystemBoundary` testing seam beneath `GuardCoordinator` with passing `swift test` tests covering topic entropy/persistence, Keychain token handling, priority `5` payload construction, and non-blocking network error handling.
-- [ ] Android pairing and live delivery verified on the target Android phone using the official `ntfy` app: Instant Delivery enabled, notification permissions granted, `ntfy` exempted from battery optimization, security notification channel configured for audible high-priority alerts, and delivery confirmed with the phone locked and in Doze mode.
+- [x] Android pairing and live delivery verified on the target Android phone using the official `ntfy` app: Instant Delivery enabled, notification permissions granted, `ntfy` exempted from battery optimization, security notification channel configured for audible high-priority alerts, and delivery confirmed with the phone locked and in Doze mode.
 
 ## References
 - https://docs.ntfy.sh/publish/

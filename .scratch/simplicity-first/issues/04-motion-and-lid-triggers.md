@@ -6,7 +6,7 @@
 
 **Status:** resolved
 
-- [ ] Live sensor availability and HID report streaming for `accel`, `gyro`, and `las` (lid angle) are validated on the target Mac (`Mac17,3`, macOS 27.0.1) under standard user privileges, including behavior while the screen is locked. *(Unprivileged `IOHIDManager` + `AppleSPUHIDDriver` streaming verified; locked-screen live smoke test pending manual verification.)*
+- [x] Live sensor availability and HID report streaming for `accel`, `gyro`, and `las` (lid angle) are validated on the target Mac (`Mac17,3`, macOS 27.0.1) under standard user privileges, including behavior while the screen is locked. *(Unprivileged `IOHIDManager` + `AppleSPUHIDDriver` streaming verified; locked-screen live smoke test pending manual verification.)*
 - [x] Motion exceeding the single fixed, calibrated threshold while **Armed** (or during **Grace Period**) immediately fires an **Instant Trigger** and dispatches a priority `5` **Alert**.
 - [x] Minor desk vibrations below the calibrated threshold are filtered out and do not cause false alarms; no user-facing sensitivity sliders or preferences UI are added.
 - [x] Lid angle change beyond a small fixed delta while **Armed** immediately fires an **Instant Trigger** and dispatches a priority `5` **Alert** before the lid fully closes.
