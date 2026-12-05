@@ -3,10 +3,13 @@ import Foundation
 @MainActor
 public final class GuardCoordinator {
     private static let armingDelaySeconds = 5
+    private static let gracePeriodSeconds: TimeInterval = 5
     private static let alertCooldownSeconds: TimeInterval = 10
 
     private let boundary: any SystemBoundary
     private var armingTimer: (any CancellableTimer)?
+    private var gracePeriodTimer: (any CancellableTimer)?
+    private var gracePeriodSource: InputTriggerSource?
     private var lastAlertTime: TimeInterval?
     private var lastAlertTask: Task<Void, Never>?
 
@@ -64,6 +67,9 @@ public final class GuardCoordinator {
         guard state != .disarmed else { return }
         armingTimer?.cancel()
         armingTimer = nil
+        gracePeriodTimer?.cancel()
+        gracePeriodTimer = nil
+        gracePeriodSource = nil
         lastAlertTime = nil
         boundary.stopMonitoring()
         state = .disarmed
@@ -71,13 +77,43 @@ public final class GuardCoordinator {
     }
 
     private func handleTrigger(_ trigger: GuardTrigger) {
-        guard state == .armed else { return }
-        switch trigger {
-        case .instant(let reason):
+        switch (state, trigger) {
+        case (.armed, .instant(let reason)):
             fireAlertIfOutsideCooldown(reason: reason.alertDescription)
-        case .input:
+        case (.armed, .input(let source)):
+            startGracePeriod(source: source)
+        case (.gracePeriod, .instant(let reason)):
+            gracePeriodTimer?.cancel()
+            gracePeriodTimer = nil
+            gracePeriodSource = nil
+            state = .armed
+            fireAlertIfOutsideCooldown(reason: reason.alertDescription)
+            onChange?()
+        case (.gracePeriod, .input), (.disarmed, _), (.arming, _):
             break
         }
+    }
+
+    private func startGracePeriod(source: InputTriggerSource) {
+        gracePeriodSource = source
+        state = .gracePeriod
+        gracePeriodTimer?.cancel()
+        gracePeriodTimer = boundary.scheduleTimer(after: Self.gracePeriodSeconds) { [weak self] in
+            self?.handleGracePeriodExpired()
+        }
+        onChange?()
+    }
+
+    private func handleGracePeriodExpired() {
+        guard state == .gracePeriod else { return }
+        let source = gracePeriodSource
+        gracePeriodTimer = nil
+        gracePeriodSource = nil
+        state = .armed
+        if let source {
+            fireAlertIfOutsideCooldown(reason: source.alertDescription)
+        }
+        onChange?()
     }
 
     private func fireAlertIfOutsideCooldown(reason: String) {

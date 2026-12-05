@@ -78,6 +78,11 @@ final class MenuBarController: NSObject {
             buttonTitle = ""
             armActionItem.title = "Armed (Unlock macOS to Disarm)"
             armActionItem.isEnabled = false
+        case .gracePeriod:
+            symbolName = "shield.fill"
+            buttonTitle = ""
+            armActionItem.title = "Grace Period (Unlock macOS to Disarm)"
+            armActionItem.isEnabled = false
         }
 
         if let button = statusItem.button {
@@ -103,7 +108,7 @@ final class MenuBarController: NSObject {
             coordinator.arm()
         case .arming:
             coordinator.cancelArming()
-        case .armed:
+        case .armed, .gracePeriod:
             break
         }
     }

@@ -282,9 +282,14 @@ struct GuardCoordinatorTests {
         let coordinator = GuardCoordinator(boundary: boundary)
 
         boundary.simulateTrigger(.instant(.powerDisconnect))
+        boundary.simulateTrigger(.input(.keyboard))
+        #expect(coordinator.state == .disarmed)
+
         coordinator.arm()
         boundary.advance(by: 2)
         boundary.simulateTrigger(.instant(.powerDisconnect))
+        boundary.simulateTrigger(.input(.pointer))
+        #expect(coordinator.state == .arming(remainingSeconds: 3))
         await coordinator.waitForPendingAlerts()
 
         #expect(boundary.sentAlerts.isEmpty)
@@ -349,5 +354,118 @@ struct GuardCoordinatorTests {
         boundary.simulateTrigger(.instant(.powerDisconnect))
         await coordinator.waitForPendingAlerts()
         #expect(boundary.sentAlerts.count == 2)
+    }
+
+    @Test func inputTriggerWhileArmedStarts5SecondGracePeriodWithoutImmediateAlert() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        #expect(coordinator.state == .armed)
+
+        boundary.simulateTrigger(.input(.keyboard))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(coordinator.state == .gracePeriod)
+        #expect(boundary.sentAlerts.isEmpty)
+
+        // Additional input during an active Grace Period does not fire early or break the state.
+        boundary.advance(by: 4.9)
+        boundary.simulateTrigger(.input(.pointer))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(coordinator.state == .gracePeriod)
+        #expect(boundary.sentAlerts.isEmpty)
+    }
+
+    @Test func gracePeriodExpirationFiresPriority5InputAlertReturnsToArmedAndRespectsCooldown() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+
+        boundary.simulateTrigger(.input(.keyboard))
+        boundary.advance(by: 4.9)
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.isEmpty)
+
+        boundary.advance(by: 0.1)
+        await coordinator.waitForPendingAlerts()
+
+        #expect(coordinator.state == .armed)
+        #expect(boundary.isMonitoring)
+        #expect(boundary.sentAlerts.count == 1)
+        let first = boundary.sentAlerts[0]
+        #expect(first.payload.priority == 5)
+        #expect(first.payload.message == InputTriggerSource.keyboard.alertDescription)
+
+        // Second input grace period expiring at +5s (inside 10s cooldown) is suppressed.
+        boundary.simulateTrigger(.input(.pointer))
+        #expect(coordinator.state == .gracePeriod)
+        boundary.advance(by: 5)
+        await coordinator.waitForPendingAlerts()
+        #expect(coordinator.state == .armed)
+        #expect(boundary.sentAlerts.count == 1)
+
+        // Third input grace period expiring at +10s (outside 10s cooldown) fires a fresh alert.
+        boundary.simulateTrigger(.input(.pointer))
+        boundary.advance(by: 5)
+        await coordinator.waitForPendingAlerts()
+        #expect(coordinator.state == .armed)
+        #expect(boundary.sentAlerts.count == 2)
+        let second = boundary.sentAlerts[1]
+        #expect(second.payload.priority == 5)
+        #expect(second.payload.message == InputTriggerSource.pointer.alertDescription)
+    }
+
+    @Test func unlockingDuringGracePeriodCancelsTimerAndDisarmsSilentlyWithZeroAlerts() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.input(.keyboard))
+        #expect(coordinator.state == .gracePeriod)
+
+        boundary.advance(by: 2)
+        boundary.simulateScreenUnlock()
+
+        #expect(coordinator.state == .disarmed)
+        #expect(!boundary.isMonitoring)
+        #expect(boundary.scheduledTimers.allSatisfy { $0.isCancelled })
+
+        boundary.advance(by: 10)
+        await coordinator.waitForPendingAlerts()
+        #expect(coordinator.state == .disarmed)
+        #expect(boundary.sentAlerts.isEmpty)
+    }
+
+    @Test func instantTriggerDuringGracePeriodPreemptsCountdownAndFiresAlertImmediately() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.input(.pointer))
+        #expect(coordinator.state == .gracePeriod)
+
+        boundary.advance(by: 1)
+        boundary.simulateTrigger(.instant(.motion))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(coordinator.state == .armed)
+        #expect(boundary.isMonitoring)
+        #expect(boundary.scheduledTimers.allSatisfy { $0.isCancelled })
+        #expect(boundary.sentAlerts.count == 1)
+        let sent = boundary.sentAlerts[0]
+        #expect(sent.payload.priority == 5)
+        #expect(sent.payload.message == InstantTriggerReason.motion.alertDescription)
+
+        // Passing the original 5-second mark does not fire a stale input alert.
+        boundary.advance(by: 10)
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
     }
 }
