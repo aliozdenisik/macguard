@@ -4,12 +4,14 @@ public enum GuardState: Equatable, Sendable {
     case disarmed
     case arming(remainingSeconds: Int)
     case armed
+    case gracePeriod
 
     public var displayTitle: String {
         switch self {
         case .disarmed: "Disarmed"
         case .arming(let seconds): "Arming (\(seconds)s)"
         case .armed: "Armed"
+        case .gracePeriod: "Grace Period"
         }
     }
 }
@@ -31,6 +33,13 @@ public enum InstantTriggerReason: String, Equatable, Sendable {
 public enum InputTriggerSource: String, Equatable, Sendable {
     case keyboard
     case pointer
+
+    public var alertDescription: String {
+        switch self {
+        case .keyboard: "Keyboard activity detected"
+        case .pointer: "Mouse or trackpad activity detected"
+        }
+    }
 }
 
 public enum GuardTrigger: Equatable, Sendable {

@@ -113,6 +113,28 @@ struct LiveSystemBoundaryTests {
         #expect(captured == expectedBytes)
     }
 
+    @Test func inputActivityTrackerDetectsKeyboardAndPointerActivityWithoutFalsePositives() {
+        var tracker = InputActivityTracker(initialKeyboardIdle: 5.0, initialPointerIdle: 5.0)
+
+        // Idle times grow naturally -> no activity.
+        #expect(tracker.update(keyboardIdle: 5.25, pointerIdle: 5.25, elapsed: 0.25) == nil)
+
+        // Keyboard idle resets -> detects keyboard activity.
+        #expect(tracker.update(keyboardIdle: 0.04, pointerIdle: 5.50, elapsed: 0.25) == .keyboard)
+
+        // Rapid repeated keystroke keeps idle below elapsed even if slightly larger than previous idle.
+        #expect(tracker.update(keyboardIdle: 0.08, pointerIdle: 5.75, elapsed: 0.25) == .keyboard)
+
+        // Keyboard goes quiet again -> idle grows by elapsed -> no activity.
+        #expect(tracker.update(keyboardIdle: 0.33, pointerIdle: 6.00, elapsed: 0.25) == nil)
+
+        // Pointer idle resets -> detects pointer activity.
+        #expect(tracker.update(keyboardIdle: 0.58, pointerIdle: 0.02, elapsed: 0.25) == .pointer)
+
+        // Quiet again -> no activity.
+        #expect(tracker.update(keyboardIdle: 0.83, pointerIdle: 0.27, elapsed: 0.25) == nil)
+    }
+
     @Test func localSirenSynthesizesValidDualToneAlarmBufferSilently() throws {
         let buffer = try #require(LocalSirenPlayer.makeAlarmBuffer(sampleRate: 44_100))
         let frameCount = Int(buffer.frameLength)

@@ -27,6 +27,7 @@ public final class LiveSystemBoundary: SystemBoundary {
     private let ntfyClient: NtfyClient
     private let cameraCapture: @Sendable (TimeInterval) async -> Data?
     private let powerMonitor: PowerDisconnectMonitor
+    private let inputMonitor: InputActivityMonitor
     private let sirenPlayer: LocalSirenPlayer
     private let motionAndLidMonitor: MotionAndLidMonitor
     private var unlockObserver: ScreenUnlockObserver?
@@ -52,6 +53,7 @@ public final class LiveSystemBoundary: SystemBoundary {
         self.ntfyClient = ntfyClient
         self.cameraCapture = cameraCapture
         self.powerMonitor = PowerDisconnectMonitor()
+        self.inputMonitor = InputActivityMonitor()
         self.sirenPlayer = LocalSirenPlayer()
         self.motionAndLidMonitor = MotionAndLidMonitor()
         self.unlockObserver = ScreenUnlockObserver(center: unlockNotificationCenter) { [weak self] in
@@ -106,11 +108,15 @@ public final class LiveSystemBoundary: SystemBoundary {
                 self?.onTrigger?(.instant(.lidAngle))
             }
         )
+        inputMonitor.start { [weak self] source in
+            self?.onTrigger?(.input(source))
+        }
     }
 
     public func stopMonitoring() {
         powerMonitor.stop()
         motionAndLidMonitor.stop()
+        inputMonitor.stop()
     }
 
     public func startSiren() {
