@@ -83,4 +83,15 @@ struct LiveSystemBoundaryTests {
         #expect(!pluggedInLater)
         #expect(unpluggedLater)
     }
+
+    @Test func motionAndLidMonitorStartsAndStopsCleanly() {
+        let monitor = MotionAndLidMonitor()
+        #expect(!monitor.isRunning)
+
+        monitor.start(onMotion: {}, onLidAngleChange: {})
+        #expect(monitor.isRunning)
+
+        monitor.stop()
+        #expect(!monitor.isRunning)
+    }
 }

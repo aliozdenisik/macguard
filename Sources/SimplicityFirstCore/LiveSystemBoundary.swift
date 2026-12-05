@@ -26,6 +26,7 @@ public final class LiveSystemBoundary: SystemBoundary {
     private let tokenStore: KeychainTokenStore
     private let ntfyClient: NtfyClient
     private let powerMonitor: PowerDisconnectMonitor
+    private let motionAndLidMonitor: MotionAndLidMonitor
     private var unlockObserver: ScreenUnlockObserver?
 
     public var onScreenUnlocked: (@MainActor () -> Void)?
@@ -45,6 +46,7 @@ public final class LiveSystemBoundary: SystemBoundary {
         self.tokenStore = tokenStore
         self.ntfyClient = ntfyClient
         self.powerMonitor = PowerDisconnectMonitor()
+        self.motionAndLidMonitor = MotionAndLidMonitor()
         self.unlockObserver = ScreenUnlockObserver(center: unlockNotificationCenter) { [weak self] in
             self?.onScreenUnlocked?()
         }
@@ -85,9 +87,18 @@ public final class LiveSystemBoundary: SystemBoundary {
         powerMonitor.start { [weak self] in
             self?.onTrigger?(.instant(.powerDisconnect))
         }
+        motionAndLidMonitor.start(
+            onMotion: { [weak self] in
+                self?.onTrigger?(.instant(.motion))
+            },
+            onLidAngleChange: { [weak self] in
+                self?.onTrigger?(.instant(.lidAngle))
+            }
+        )
     }
 
     public func stopMonitoring() {
         powerMonitor.stop()
+        motionAndLidMonitor.stop()
     }
 }
