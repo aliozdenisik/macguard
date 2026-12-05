@@ -11,6 +11,7 @@ public final class GuardCoordinator {
     private var lastAlertTask: Task<Void, Never>?
 
     public private(set) var state: GuardState = .disarmed
+    public private(set) var isSirenEnabled = false
     public let topic: String
     public private(set) var lastAlertError: String?
     public var onChange: (() -> Void)?
@@ -45,6 +46,15 @@ public final class GuardCoordinator {
         onChange?()
     }
 
+    public func setSirenEnabled(_ enabled: Bool) {
+        isSirenEnabled = enabled
+        onChange?()
+    }
+
+    public func toggleSiren() {
+        setSirenEnabled(!isSirenEnabled)
+    }
+
     public func arm() {
         guard state == .disarmed else { return }
         state = .arming(remainingSeconds: Self.armingDelaySeconds)
@@ -66,6 +76,7 @@ public final class GuardCoordinator {
         armingTimer = nil
         lastAlertTime = nil
         boundary.stopMonitoring()
+        boundary.stopSiren()
         state = .disarmed
         onChange?()
     }
@@ -121,7 +132,10 @@ public final class GuardCoordinator {
 
     @discardableResult
     public func dispatchAlert(reason: String) -> Task<Void, Never> {
-        dispatch(payload: .securityAlert(reason: reason))
+        if isSirenEnabled {
+            boundary.startSiren()
+        }
+        return dispatch(payload: .securityAlert(reason: reason))
     }
 
     private func dispatch(payload: AlertPayload) -> Task<Void, Never> {
