@@ -13,7 +13,7 @@ When stepping away from your laptop in a library or cafe, click **Arm** in the m
   - **Lid angle change**: Rootless `las` HID sensor detection that alerts as soon as the lid tilts beyond 4°.
   - **Power disconnect**: `IOKit` power-source monitoring for charger unplug events.
 - **Input Triggers + 5-Second Grace Period**: Privacy-preserving keyboard/pointer activity detection (never logs or inspects keystrokes) gives you 5 seconds to unlock silently; if not unlocked in time—or if an Instant Trigger occurs during the Grace Period—an alert fires immediately.
-- **Phone Alerts & Front-Camera Snapshots**: Auto-generates a 128-bit random `ntfy.sh` topic (`sf-<32 hex chars>`) on first launch, captures a front-camera JPEG (< 500 KB, 2-second timeout), uploads via HTTP `PUT`, and falls back immediately to a text-only alert if camera access or upload fails. Continuing triggers re-alert every 10 seconds (**Alert Cooldown**).
+- **Phone Alerts & Front-Camera Snapshots**: Auto-generates a 128-bit random `ntfy.sh` topic (`mg-<32 hex chars>`) on first launch, captures a front-camera JPEG (< 500 KB, 2-second timeout), uploads via HTTP `PUT`, and falls back immediately to a text-only alert if camera access or upload fails. Continuing triggers re-alert every 10 seconds (**Alert Cooldown**).
 - **Toggleable Local Siren**: Defaults to **Off** for quiet spaces; when **On**, loops a synthesized dual-tone siren at forced maximum output volume until macOS is unlocked.
 - **No Sleep Management**: Intentionally does not create `IOPMAssertion` locks so it never conflicts with [Amphetamine](https://apps.apple.com/app/amphetamine/id937984704) or `caffeinate`.
 
@@ -43,7 +43,7 @@ Disarmed ──(Arm)──▶ Arming Delay (5s) ──(0s)──▶ Lock Screen 
 ```bash
 git clone https://github.com/aliozdenisik/macguard.git
 cd macguard
-swift run SimplicityFirst
+swift run MacGuard
 ```
 
 A shield icon appears in the macOS menu bar showing **Disarmed**.
@@ -51,7 +51,7 @@ A shield icon appears in the macOS menu bar showing **Disarmed**.
 ### 2. Pair Your Phone
 
 1. Click the **shield** icon → **Copy Topic**.
-2. Open the **ntfy** app on your phone and subscribe to the copied topic (`sf-...`).
+2. Open the **ntfy** app on your phone and subscribe to the copied topic (`mg-...`).
    - On Android, exempt `ntfy` from battery optimization and enable audible high-priority notifications for the **Max/Urgent** channel so alerts break through Doze mode.
 3. Click **shield** → **Send Test Alert**.
    - Grant **Camera** permission when macOS prompts so snapshots can be attached.
@@ -67,14 +67,9 @@ A shield icon appears in the macOS menu bar showing **Disarmed**.
 
 The codebase is split into two SwiftPM targets around a single testing seam (`SystemBoundary`):
 
-- `Sources/SimplicityFirstCore/` — Platform-agnostic domain logic (`GuardCoordinator`, `MotionDetector`, `LidAngleDetector`, `InputActivityTracker`, `PowerSourceTracker`, `TopicGenerator`) and thin macOS adapters (`LiveSystemBoundary`, `NtfyClient`, `KeychainTokenStore`, `FrontCameraCapture`, `MotionAndLidMonitor`, `InputActivityMonitor`, `PowerDisconnectMonitor`, `ScreenLockAdapter`, `LocalSirenPlayer`).
-- `Sources/SimplicityFirst/` — Minimal `NSStatusItem` menu bar UI (`MenuBarController`, `main.swift`, embedded `Info.plist`).
-- `Tests/SimplicityFirstTests/` — Deterministic end-to-end tests driving `GuardCoordinator` through a fake `SystemBoundary` (no hardware, network, or screen lock required).
-
-Architecture Decision Records live in [`docs/adr/`](docs/adr/):
-- [ADR-0001](docs/adr/0001-lock-screen-auth.md): Integrate arm/disarm with the macOS lock screen
-- [ADR-0002](docs/adr/0002-no-sleep-management.md): Delegate sleep prevention to Amphetamine
-- [ADR-0003](docs/adr/0003-native-swift-zero-deps.md): Native Swift menu bar app with zero external dependencies
+- `Sources/MacGuardCore/` — Platform-agnostic domain logic (`GuardCoordinator`, `MotionDetector`, `LidAngleDetector`, `InputActivityTracker`, `PowerSourceTracker`, `TopicGenerator`) and thin macOS adapters (`LiveSystemBoundary`, `NtfyClient`, `KeychainTokenStore`, `FrontCameraCapture`, `MotionAndLidMonitor`, `InputActivityMonitor`, `PowerDisconnectMonitor`, `ScreenLockAdapter`, `LocalSirenPlayer`).
+- `Sources/MacGuard/` — Minimal `NSStatusItem` menu bar UI (`MenuBarController`, `main.swift`, embedded `Info.plist`).
+- `Tests/MacGuardTests/` — Deterministic end-to-end tests driving `GuardCoordinator` through a fake `SystemBoundary` (no hardware, network, or screen lock required).
 
 ## Testing
 
@@ -90,3 +85,7 @@ Runs 49 automated tests across 4 suites (`GuardCoordinatorTests`, `NtfyClientTes
 - **Topic & token storage**: Your generated `ntfy.sh` topic is stored in `UserDefaults`; optional private-topic Bearer tokens are stored exclusively in the macOS Keychain (`kSecAttrAccessibleAfterFirstUnlock`).
 - **Hosted `ntfy.sh` attachments**: On the public `ntfy.sh` free tier, uploaded snapshots are hosted at unauthenticated random `/file/<id>.jpg` URLs and expire automatically after 3 hours. Treat your topic name as a secret and never share it.
 - **No network blocking**: Camera timeouts (2s) and `ntfy.sh` upload/network errors never stall arming, disarming, cooldowns, or siren playback.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

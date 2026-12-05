@@ -3,3 +3,9 @@
 .DS_Store
 *.xcodeproj
 *.xcworkspace
+
+# Local agent notes & working docs
+.scratch/
+CONTEXT.md
+AGENTS.md
+docs/

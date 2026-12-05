@@ -1,17 +1,17 @@
 import AVFoundation
 import CoreImage
 import Foundation
-import SimplicityFirstCore
+import MacGuardCore
 import Testing
 
 @MainActor
 struct LiveSystemBoundaryTests {
     @Test func topicPersistsInUserDefaultsAndAccessTokenNeverStoredInUserDefaults() {
-        let suiteName = "com.simplicityfirst.tests.\(UUID().uuidString)"
+        let suiteName = "com.macguard.tests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let keychainService = "com.simplicityfirst.tests.\(UUID().uuidString)"
+        let keychainService = "com.macguard.tests.\(UUID().uuidString)"
         let tokenStore = KeychainTokenStore(service: keychainService, account: "test-token")
         defer { tokenStore.save(nil) }
 
@@ -21,8 +21,8 @@ struct LiveSystemBoundaryTests {
             ntfyClient: NtfyClient()
         )
 
-        boundary.saveTopic("sf-0123456789abcdef0123456789abcdef")
-        #expect(boundary.loadTopic() == "sf-0123456789abcdef0123456789abcdef")
+        boundary.saveTopic("mg-0123456789abcdef0123456789abcdef")
+        #expect(boundary.loadTopic() == "mg-0123456789abcdef0123456789abcdef")
 
         boundary.saveAccessToken("tk_keychain_only_secret")
         #expect(boundary.loadAccessToken() == "tk_keychain_only_secret")
@@ -47,8 +47,8 @@ struct LiveSystemBoundaryTests {
     @Test func screenUnlockObserverForwardsUnlockNotificationToBoundary() async {
         let localCenter = NotificationCenter()
         let boundary = LiveSystemBoundary(
-            defaults: UserDefaults(suiteName: "com.simplicityfirst.tests.\(UUID().uuidString)")!,
-            tokenStore: KeychainTokenStore(service: "com.simplicityfirst.tests.\(UUID().uuidString)", account: "test"),
+            defaults: UserDefaults(suiteName: "com.macguard.tests.\(UUID().uuidString)")!,
+            tokenStore: KeychainTokenStore(service: "com.macguard.tests.\(UUID().uuidString)", account: "test"),
             ntfyClient: NtfyClient(),
             unlockNotificationCenter: localCenter
         )
@@ -101,8 +101,8 @@ struct LiveSystemBoundaryTests {
     @Test func liveSystemBoundaryForwardsCameraCaptureWithTimeout() async {
         let expectedBytes = Data([0xFF, 0xD8, 0xFF, 0xE0])
         let boundary = LiveSystemBoundary(
-            defaults: UserDefaults(suiteName: "com.simplicityfirst.tests.\(UUID().uuidString)")!,
-            tokenStore: KeychainTokenStore(service: "com.simplicityfirst.tests.\(UUID().uuidString)", account: "test"),
+            defaults: UserDefaults(suiteName: "com.macguard.tests.\(UUID().uuidString)")!,
+            tokenStore: KeychainTokenStore(service: "com.macguard.tests.\(UUID().uuidString)", account: "test"),
             ntfyClient: NtfyClient(),
             cameraCapture: { timeout, allowPrompt in
                 (timeout == 2 && allowPrompt) ? expectedBytes : nil

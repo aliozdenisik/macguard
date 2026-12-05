@@ -9,37 +9,37 @@ let testSwiftSettings: [SwiftSetting] = FileManager.default.fileExists(atPath: c
     : []
 
 let package = Package(
-    name: "SimplicityFirst",
+    name: "MacGuard",
     platforms: [
         .macOS(.v14),
     ],
     products: [
-        .library(name: "SimplicityFirstCore", targets: ["SimplicityFirstCore"]),
-        .executable(name: "SimplicityFirst", targets: ["SimplicityFirst"]),
+        .library(name: "MacGuardCore", targets: ["MacGuardCore"]),
+        .executable(name: "MacGuard", targets: ["MacGuard"]),
     ],
     targets: [
         .target(
-            name: "SimplicityFirstCore",
-            path: "Sources/SimplicityFirstCore"
+            name: "MacGuardCore",
+            path: "Sources/MacGuardCore"
         ),
         .executableTarget(
-            name: "SimplicityFirst",
-            dependencies: ["SimplicityFirstCore"],
-            path: "Sources/SimplicityFirst",
+            name: "MacGuard",
+            dependencies: ["MacGuardCore"],
+            path: "Sources/MacGuard",
             exclude: ["Info.plist"],
             linkerSettings: [
                 .unsafeFlags([
                     "-Xlinker", "-sectcreate",
                     "-Xlinker", "__TEXT",
                     "-Xlinker", "__info_plist",
-                    "-Xlinker", "Sources/SimplicityFirst/Info.plist",
+                    "-Xlinker", "Sources/MacGuard/Info.plist",
                 ]),
             ]
         ),
         .testTarget(
-            name: "SimplicityFirstTests",
-            dependencies: ["SimplicityFirstCore"],
-            path: "Tests/SimplicityFirstTests",
+            name: "MacGuardTests",
+            dependencies: ["MacGuardCore"],
+            path: "Tests/MacGuardTests",
             swiftSettings: testSwiftSettings
         ),
     ]

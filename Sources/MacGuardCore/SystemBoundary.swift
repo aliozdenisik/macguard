@@ -89,7 +89,7 @@ public struct AlertPayload: Equatable, Sendable {
 
     public static func securityAlert(reason: String) -> AlertPayload {
         AlertPayload(
-            title: "Simplicity First Alert",
+            title: "MacGuard Alert",
             message: reason,
             priority: 5,
             tags: ["rotating_light", "lock"]
@@ -98,7 +98,7 @@ public struct AlertPayload: Equatable, Sendable {
 
     public static func testAlert() -> AlertPayload {
         AlertPayload(
-            title: "Simplicity First Test Alert",
+            title: "MacGuard Test Alert",
             message: "Test alert from your MacBook. Pairing is working.",
             priority: 3,
             tags: ["white_check_mark"]

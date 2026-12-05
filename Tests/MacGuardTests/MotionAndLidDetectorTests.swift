@@ -1,4 +1,4 @@
-import SimplicityFirstCore
+import MacGuardCore
 import Testing
 
 struct MotionAndLidDetectorTests {

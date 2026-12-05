@@ -1,5 +1,5 @@
 import AppKit
-import SimplicityFirstCore
+import MacGuardCore
 
 @MainActor
 final class MenuBarController: NSObject {
@@ -93,10 +93,10 @@ final class MenuBarController: NSObject {
         if let button = statusItem.button {
             button.image = NSImage(
                 systemSymbolName: symbolName,
-                accessibilityDescription: "Simplicity First — \(stateTitle)"
+                accessibilityDescription: "MacGuard — \(stateTitle)"
             )
             button.title = buttonTitle
-            button.toolTip = "Simplicity First: \(stateTitle)"
+            button.toolTip = "MacGuard: \(stateTitle)"
         }
 
         if let error = coordinator.lastAlertError {

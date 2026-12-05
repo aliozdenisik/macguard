@@ -61,7 +61,7 @@ private final class CaptureSessionRunner: NSObject, AVCaptureVideoDataOutputSamp
     private static let warmupFrameCount = 10
 
     // All mutable state is accessed exclusively on this serial queue.
-    private let queue = DispatchQueue(label: "com.simplicityfirst.camera")
+    private let queue = DispatchQueue(label: "com.macguard.camera")
     private var session: AVCaptureSession?
     private var completion: (@Sendable (Data?) -> Void)?
     private var finished = false

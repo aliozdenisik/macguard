@@ -1,17 +1,17 @@
 import Foundation
-import SimplicityFirstCore
+import MacGuardCore
 import Testing
 
 struct NtfyClientTests {
     @Test func buildsSecurityAlertRequestWithPriority5AndNoAuthHeaderWhenPublic() throws {
         let payload = AlertPayload.securityAlert(reason: "Motion detected")
         let request = try NtfyClient.buildRequest(
-            topic: "sf-0123456789abcdef0123456789abcdef",
+            topic: "mg-0123456789abcdef0123456789abcdef",
             accessToken: nil,
             payload: payload
         )
 
-        #expect(request.url?.absoluteString == "https://ntfy.sh/sf-0123456789abcdef0123456789abcdef")
+        #expect(request.url?.absoluteString == "https://ntfy.sh/mg-0123456789abcdef0123456789abcdef")
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Priority") == "5")
         #expect(request.value(forHTTPHeaderField: "Title") == payload.title)
@@ -22,7 +22,7 @@ struct NtfyClientTests {
 
     @Test func includesBearerAuthorizationWhenAccessTokenProvided() throws {
         let request = try NtfyClient.buildRequest(
-            topic: "sf-private-topic",
+            topic: "mg-private-topic",
             accessToken: "tk_private_token",
             payload: .testAlert()
         )
@@ -44,7 +44,7 @@ struct NtfyClientTests {
 
         await #expect(throws: NtfyClientError.httpStatus(403)) {
             try await client.send(
-                topic: "sf-private-topic",
+                topic: "mg-private-topic",
                 accessToken: nil,
                 payload: .testAlert()
             )
@@ -58,7 +58,7 @@ struct NtfyClientTests {
 
         await #expect(throws: URLError.self) {
             try await client.send(
-                topic: "sf-0123456789abcdef0123456789abcdef",
+                topic: "mg-0123456789abcdef0123456789abcdef",
                 accessToken: nil,
                 payload: .securityAlert(reason: "Lid moved")
             )
@@ -77,7 +77,7 @@ struct NtfyClientTests {
         }
 
         try await client.send(
-            topic: "sf-0123456789abcdef0123456789abcdef",
+            topic: "mg-0123456789abcdef0123456789abcdef",
             accessToken: nil,
             payload: .testAlert()
         )
@@ -88,12 +88,12 @@ struct NtfyClientTests {
         let payload = AlertPayload.securityAlert(reason: "Power adapter disconnected")
             .withAttachment(jpegBytes)
         let request = try NtfyClient.buildRequest(
-            topic: "sf-0123456789abcdef0123456789abcdef",
+            topic: "mg-0123456789abcdef0123456789abcdef",
             accessToken: "tk_secret",
             payload: payload
         )
 
-        #expect(request.url?.absoluteString == "https://ntfy.sh/sf-0123456789abcdef0123456789abcdef")
+        #expect(request.url?.absoluteString == "https://ntfy.sh/mg-0123456789abcdef0123456789abcdef")
         #expect(request.httpMethod == "PUT")
         #expect(request.httpBody == jpegBytes)
         #expect(request.value(forHTTPHeaderField: "Filename") == "snapshot.jpg")

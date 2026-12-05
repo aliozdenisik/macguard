@@ -9,6 +9,6 @@ public enum TopicGenerator {
         let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         precondition(status == errSecSuccess, "SecRandomCopyBytes failed with status \(status)")
         let hex = bytes.map { String(format: "%02x", $0) }.joined()
-        return "sf-\(hex)"
+        return "mg-\(hex)"
     }
 }

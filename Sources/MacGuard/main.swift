@@ -1,5 +1,5 @@
 import AppKit
-import SimplicityFirstCore
+import MacGuardCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {

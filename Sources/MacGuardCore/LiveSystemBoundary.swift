@@ -20,7 +20,7 @@ private final class LiveTimer: CancellableTimer {
 
 @MainActor
 public final class LiveSystemBoundary: SystemBoundary {
-    private static let topicKey = "simplicityFirst.ntfyTopic"
+    private static let topicKey = "macGuard.ntfyTopic"
 
     private let defaults: UserDefaults
     private let tokenStore: KeychainTokenStore

@@ -6,7 +6,7 @@ public struct KeychainTokenStore: Sendable {
     private let account: String
 
     public init(
-        service: String = "com.simplicityfirst.ntfy",
+        service: String = "com.macguard.ntfy",
         account: String = "access-token"
     ) {
         self.service = service

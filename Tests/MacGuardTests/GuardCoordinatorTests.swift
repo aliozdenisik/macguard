@@ -1,5 +1,5 @@
 import Foundation
-import SimplicityFirstCore
+import MacGuardCore
 import Testing
 
 @MainActor
@@ -129,7 +129,7 @@ struct GuardCoordinatorTests {
         let coordinator = GuardCoordinator(boundary: boundary)
 
         #expect(coordinator.state == .disarmed)
-        #expect(coordinator.topic.hasPrefix("sf-"))
+        #expect(coordinator.topic.hasPrefix("mg-"))
 
         let hexPart = String(coordinator.topic.dropFirst(3))
         #expect(hexPart.count >= 32)
@@ -142,11 +142,11 @@ struct GuardCoordinatorTests {
 
     @Test func subsequentLaunchReusesPersistedTopic() {
         let boundary = FakeSystemBoundary()
-        boundary.storedTopic = "sf-0123456789abcdef0123456789abcdef"
+        boundary.storedTopic = "mg-0123456789abcdef0123456789abcdef"
 
         let coordinator = GuardCoordinator(boundary: boundary)
 
-        #expect(coordinator.topic == "sf-0123456789abcdef0123456789abcdef")
+        #expect(coordinator.topic == "mg-0123456789abcdef0123456789abcdef")
     }
 
     @Test func sendTestAlertDispatchesTestPayload() async {
