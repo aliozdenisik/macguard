@@ -4,7 +4,7 @@
 
 **Blocked by:** None — can start immediately.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] App launches as a native Swift macOS menu bar app (`NSStatusItem`) with zero external dependencies and displays its current state (**Disarmed**).
 - [x] On first launch, generates and persists a cryptographically random `ntfy.sh` topic with at least 128 bits of entropy (e.g., `sf-` prefix plus ≥16 cryptographically random bytes).

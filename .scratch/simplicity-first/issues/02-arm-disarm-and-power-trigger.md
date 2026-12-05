@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Menu Bar Skeleton and Hosted `ntfy.sh` Android Pairing
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Lock-screen trigger and `com.apple.screenIsUnlocked` notification compatibility are validated on the target Mac (`Mac17,3`, macOS 27.0.1).
 - [x] Clicking **Arm** in the menu bar starts a 5-second **Arming Delay** with a clear menu bar indicator and a **Cancel Arming** action; canceling returns to **Disarmed** without locking the screen.

@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Lock-Screen Arm/Disarm Lifecycle and Power-Disconnect Instant Trigger
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Menu bar includes a **Siren** on/off toggle that defaults to **Off** on launch and clearly shows its current state.
 - [x] When **Siren** is **Off**, firing an **Alert** produces no local sound on the MacBook.

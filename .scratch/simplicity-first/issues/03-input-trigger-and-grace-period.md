@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Lock-Screen Arm/Disarm Lifecycle and Power-Disconnect Instant Trigger
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Detects keyboard, mouse, and trackpad activity while **Armed** without recording, logging, or inspecting keystroke contents or typed characters.
 - [x] Any **Input Trigger** while **Armed** starts a 5-second **Grace Period** without firing an **Alert** immediately.

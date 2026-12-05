@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Lock-Screen Arm/Disarm Lifecycle and Power-Disconnect Instant Trigger
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Verify `ntfy.sh` attachment access control behavior (per https://docs.ntfy.sh/privacy/ and hosted plan rules) before enabling live photo uploads, and document the verified behavior in the ticket comments.
 - [x] On every fired **Alert** (including re-alerts after the 10-second **Alert Cooldown**) and **Send Test Alert**, captures a single front-camera frame via `AVFoundation` with a short timeout (e.g., 2 seconds).

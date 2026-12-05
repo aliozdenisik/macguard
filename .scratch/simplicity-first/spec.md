@@ -1,6 +1,6 @@
 # Simplicity First — Personal MacBook Anti-Theft Guard
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

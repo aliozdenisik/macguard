@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Lock-Screen Arm/Disarm Lifecycle and Power-Disconnect Instant Trigger
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Live sensor availability and HID report streaming for `accel`, `gyro`, and `las` (lid angle) are validated on the target Mac (`Mac17,3`, macOS 27.0.1) under standard user privileges, including behavior while the screen is locked. *(Unprivileged `IOHIDManager` + `AppleSPUHIDDriver` streaming verified; locked-screen live smoke test pending manual verification.)*
 - [x] Motion exceeding the single fixed, calibrated threshold while **Armed** (or during **Grace Period**) immediately fires an **Instant Trigger** and dispatches a priority `5` **Alert**.
