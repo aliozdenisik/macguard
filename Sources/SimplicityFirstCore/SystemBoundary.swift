@@ -48,12 +48,34 @@ public struct AlertPayload: Equatable, Sendable {
     public let message: String
     public let priority: Int
     public let tags: [String]
+    public let attachment: Data?
+    public let filename: String?
 
-    public init(title: String, message: String, priority: Int, tags: [String] = []) {
+    public init(
+        title: String,
+        message: String,
+        priority: Int,
+        tags: [String] = [],
+        attachment: Data? = nil,
+        filename: String? = nil
+    ) {
         self.title = title
         self.message = message
         self.priority = priority
         self.tags = tags
+        self.attachment = attachment
+        self.filename = filename
+    }
+
+    public func withAttachment(_ data: Data, filename: String = "snapshot.jpg") -> AlertPayload {
+        AlertPayload(
+            title: title,
+            message: message,
+            priority: priority,
+            tags: tags,
+            attachment: data,
+            filename: filename
+        )
     }
 
     public static func securityAlert(reason: String) -> AlertPayload {
@@ -88,6 +110,7 @@ public protocol SystemBoundary: AnyObject {
     func loadAccessToken() -> String?
     func saveAccessToken(_ token: String?)
     func sendAlert(topic: String, accessToken: String?, payload: AlertPayload) async throws
+    func captureFrontCameraSnapshot(timeout: TimeInterval) async -> Data?
     func scheduleTimer(after seconds: TimeInterval, action: @escaping @MainActor () -> Void) -> any CancellableTimer
     func lockScreen()
     func startMonitoring()

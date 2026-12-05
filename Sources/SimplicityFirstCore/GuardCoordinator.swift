@@ -4,6 +4,7 @@ import Foundation
 public final class GuardCoordinator {
     private static let armingDelaySeconds = 5
     private static let alertCooldownSeconds: TimeInterval = 10
+    private static let cameraCaptureTimeoutSeconds: TimeInterval = 2
 
     private let boundary: any SystemBoundary
     private var armingTimer: (any CancellableTimer)?
@@ -144,8 +145,21 @@ public final class GuardCoordinator {
         let boundary = self.boundary
 
         let task = Task { [weak self] in
+            let snapshot = await boundary.captureFrontCameraSnapshot(timeout: Self.cameraCaptureTimeoutSeconds)
             do {
-                try await boundary.sendAlert(topic: topic, accessToken: token, payload: payload)
+                if let snapshot, !snapshot.isEmpty {
+                    do {
+                        try await boundary.sendAlert(
+                            topic: topic,
+                            accessToken: token,
+                            payload: payload.withAttachment(snapshot)
+                        )
+                    } catch {
+                        try await boundary.sendAlert(topic: topic, accessToken: token, payload: payload)
+                    }
+                } else {
+                    try await boundary.sendAlert(topic: topic, accessToken: token, payload: payload)
+                }
                 self?.lastAlertError = nil
             } catch {
                 self?.lastAlertError = error.localizedDescription

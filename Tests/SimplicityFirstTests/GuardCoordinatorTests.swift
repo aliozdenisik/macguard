@@ -24,7 +24,10 @@ final class FakeSystemBoundary: SystemBoundary {
     var storedAccessToken: String?
     var sentAlerts: [(topic: String, accessToken: String?, payload: AlertPayload)] = []
     var sendAlertError: Error?
+    var attachmentUploadError: Error?
     var sendAlertDelay: Duration?
+    var snapshotProvider: (@MainActor (TimeInterval) async -> Data?)?
+    var captureTimeouts: [TimeInterval] = []
 
     var currentTime: TimeInterval = 0
     var onScreenUnlocked: (@MainActor () -> Void)?
@@ -50,10 +53,18 @@ final class FakeSystemBoundary: SystemBoundary {
         if let delay = sendAlertDelay {
             try await Task.sleep(for: delay)
         }
+        if payload.attachment != nil, let error = attachmentUploadError {
+            throw error
+        }
         if let error = sendAlertError {
             throw error
         }
         sentAlerts.append((topic: topic, accessToken: accessToken, payload: payload))
+    }
+
+    func captureFrontCameraSnapshot(timeout: TimeInterval) async -> Data? {
+        captureTimeouts.append(timeout)
+        return await snapshotProvider?(timeout)
     }
 
     func scheduleTimer(
@@ -362,6 +373,109 @@ struct GuardCoordinatorTests {
         boundary.simulateTrigger(.instant(.powerDisconnect))
         await coordinator.waitForPendingAlerts()
         #expect(boundary.sentAlerts.count == 2)
+    }
+
+    @Test func securityAlertAndTestAlertAttachCapturedJpegSnapshot() async {
+        let boundary = FakeSystemBoundary()
+        let jpegBytes = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x11, 0x22])
+        boundary.snapshotProvider = { _ in jpegBytes }
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        await coordinator.sendTestAlert().value
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(boundary.sentAlerts[0].payload.attachment == jpegBytes)
+        #expect(boundary.sentAlerts[0].payload.filename == "snapshot.jpg")
+        #expect(boundary.captureTimeouts == [2])
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(boundary.sentAlerts.count == 2)
+        #expect(boundary.sentAlerts[1].payload.priority == 5)
+        #expect(boundary.sentAlerts[1].payload.attachment == jpegBytes)
+        #expect(boundary.sentAlerts[1].payload.filename == "snapshot.jpg")
+        #expect(boundary.captureTimeouts == [2, 2])
+    }
+
+    @Test func attachmentUploadFailureImmediatelyFallsBackToTextOnlyAlert() async {
+        let boundary = FakeSystemBoundary()
+        boundary.snapshotProvider = { _ in Data([0xFF, 0xD8, 0xFF, 0xE0]) }
+        boundary.attachmentUploadError = NtfyClientError.httpStatus(413)
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(boundary.sentAlerts.count == 1)
+        let sent = boundary.sentAlerts[0]
+        #expect(sent.payload.priority == 5)
+        #expect(sent.payload.message == InstantTriggerReason.powerDisconnect.alertDescription)
+        #expect(sent.payload.attachment == nil)
+        #expect(sent.payload.filename == nil)
+        #expect(coordinator.lastAlertError == nil)
+    }
+
+    @Test func cameraCaptureFailureOrTimeoutImmediatelyFallsBackToTextOnlyWithoutBlockingLifecycle() async {
+        let boundary = FakeSystemBoundary()
+        boundary.snapshotProvider = { _ in
+            try? await Task.sleep(for: .milliseconds(20))
+            return nil
+        }
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+
+        // Unlocking disarms immediately even while camera capture is still in flight.
+        boundary.simulateScreenUnlock()
+        #expect(coordinator.state == .disarmed)
+        #expect(!boundary.isMonitoring)
+
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(boundary.sentAlerts[0].payload.priority == 5)
+        #expect(boundary.sentAlerts[0].payload.attachment == nil)
+        #expect(coordinator.lastAlertError == nil)
+    }
+
+    @Test func postCooldownReAlertCapturesFreshSnapshot() async {
+        let boundary = FakeSystemBoundary()
+        let firstSnapshot = Data([0xFF, 0xD8, 0x01])
+        let secondSnapshot = Data([0xFF, 0xD8, 0x02])
+        var captureIndex = 0
+        boundary.snapshotProvider = { _ in
+            defer { captureIndex += 1 }
+            return captureIndex == 0 ? firstSnapshot : secondSnapshot
+        }
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(boundary.sentAlerts[0].payload.attachment == firstSnapshot)
+
+        // Suppressed during 10s cooldown: no extra capture or alert.
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(boundary.captureTimeouts.count == 1)
+
+        // After 10s cooldown: fresh snapshot captured and attached.
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 2)
+        #expect(boundary.sentAlerts[1].payload.attachment == secondSnapshot)
+        #expect(boundary.captureTimeouts.count == 2)
     }
 
     @Test func sirenDefaultsToOffAndStaysSilentOnAlertWhenDisabled() async {

@@ -28,8 +28,15 @@ public struct NtfyClient: Sendable {
 
         let url = baseURL.appendingPathComponent(trimmedTopic)
         var request = URLRequest(url: url, timeoutInterval: 10)
-        request.httpMethod = "POST"
-        request.httpBody = Data(payload.message.utf8)
+        if let attachment = payload.attachment, !attachment.isEmpty {
+            request.httpMethod = "PUT"
+            request.httpBody = attachment
+            request.setValue(payload.filename ?? "snapshot.jpg", forHTTPHeaderField: "Filename")
+            request.setValue(payload.message, forHTTPHeaderField: "Message")
+        } else {
+            request.httpMethod = "POST"
+            request.httpBody = Data(payload.message.utf8)
+        }
         request.setValue(payload.title, forHTTPHeaderField: "Title")
         request.setValue(String(payload.priority), forHTTPHeaderField: "Priority")
 

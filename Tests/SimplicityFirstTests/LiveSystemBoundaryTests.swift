@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import Foundation
 import SimplicityFirstCore
 import Testing
@@ -83,6 +84,33 @@ struct LiveSystemBoundaryTests {
         #expect(!batteryTick)
         #expect(!pluggedInLater)
         #expect(unpluggedLater)
+    }
+
+    @Test func frontCameraCaptureEncodesValidJpegBelowTargetSize() throws {
+        let image = CIImage(color: .init(red: 0.2, green: 0.5, blue: 0.8))
+            .cropped(to: CGRect(x: 0, y: 0, width: 1280, height: 720))
+
+        let jpeg = try #require(FrontCameraCapture.encodeJPEG(from: image))
+        #expect(jpeg.count > 2)
+        #expect(jpeg.count <= FrontCameraCapture.maxAttachmentBytes)
+        // JPEG Start-Of-Image magic bytes: FF D8
+        #expect(jpeg[0] == 0xFF)
+        #expect(jpeg[1] == 0xD8)
+    }
+
+    @Test func liveSystemBoundaryForwardsCameraCaptureWithTimeout() async {
+        let expectedBytes = Data([0xFF, 0xD8, 0xFF, 0xE0])
+        let boundary = LiveSystemBoundary(
+            defaults: UserDefaults(suiteName: "com.simplicityfirst.tests.\(UUID().uuidString)")!,
+            tokenStore: KeychainTokenStore(service: "com.simplicityfirst.tests.\(UUID().uuidString)", account: "test"),
+            ntfyClient: NtfyClient(),
+            cameraCapture: { timeout in
+                timeout == 2 ? expectedBytes : nil
+            }
+        )
+
+        let captured = await boundary.captureFrontCameraSnapshot(timeout: 2)
+        #expect(captured == expectedBytes)
     }
 
     @Test func localSirenSynthesizesValidDualToneAlarmBufferSilently() throws {
