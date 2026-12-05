@@ -443,4 +443,33 @@ struct GuardCoordinatorTests {
         #expect(!boundary.isSirenActive)
         #expect(boundary.startSirenCount == 0)
     }
+
+    @Test func motionAndLidAngleTriggersImmediatelyDispatchPriority5AlertsAndRespectCooldown() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        #expect(coordinator.state == .armed)
+
+        boundary.simulateTrigger(.instant(.motion))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(boundary.sentAlerts[0].payload.priority == 5)
+        #expect(boundary.sentAlerts[0].payload.message == InstantTriggerReason.motion.alertDescription)
+
+        // Continuing lid angle change within 10s Alert Cooldown is suppressed.
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.lidAngle))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+
+        // After 10s cooldown elapses, lid angle trigger fires immediately with priority 5.
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.lidAngle))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 2)
+        #expect(boundary.sentAlerts[1].payload.priority == 5)
+        #expect(boundary.sentAlerts[1].payload.message == InstantTriggerReason.lidAngle.alertDescription)
+    }
 }
