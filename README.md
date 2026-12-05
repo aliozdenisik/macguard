@@ -1,4 +1,4 @@
-# Simplicity First
+# MacGuard
 
 A minimal, zero-dependency native Swift macOS menu bar anti-theft guard for Apple Silicon MacBooks.
 
@@ -41,8 +41,8 @@ Disarmed ──(Arm)──▶ Arming Delay (5s) ──(0s)──▶ Lock Screen 
 ### 1. Build and Run
 
 ```bash
-git clone https://github.com/aliozdenisik/simplicity-first.git
-cd simplicity-first
+git clone https://github.com/aliozdenisik/macguard.git
+cd macguard
 swift run SimplicityFirst
 ```
 
