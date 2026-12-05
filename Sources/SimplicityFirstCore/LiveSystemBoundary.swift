@@ -27,6 +27,7 @@ public final class LiveSystemBoundary: SystemBoundary {
     private let ntfyClient: NtfyClient
     private let powerMonitor: PowerDisconnectMonitor
     private let inputMonitor: InputActivityMonitor
+    private let sirenPlayer: LocalSirenPlayer
     private var unlockObserver: ScreenUnlockObserver?
 
     public var onScreenUnlocked: (@MainActor () -> Void)?
@@ -47,6 +48,7 @@ public final class LiveSystemBoundary: SystemBoundary {
         self.ntfyClient = ntfyClient
         self.powerMonitor = PowerDisconnectMonitor()
         self.inputMonitor = InputActivityMonitor()
+        self.sirenPlayer = LocalSirenPlayer()
         self.unlockObserver = ScreenUnlockObserver(center: unlockNotificationCenter) { [weak self] in
             self?.onScreenUnlocked?()
         }
@@ -95,5 +97,13 @@ public final class LiveSystemBoundary: SystemBoundary {
     public func stopMonitoring() {
         powerMonitor.stop()
         inputMonitor.stop()
+    }
+
+    public func startSiren() {
+        sirenPlayer.start()
+    }
+
+    public func stopSiren() {
+        sirenPlayer.stop()
     }
 }

@@ -31,6 +31,9 @@ final class FakeSystemBoundary: SystemBoundary {
     var onTrigger: (@MainActor (GuardTrigger) -> Void)?
     var lockScreenCount = 0
     var isMonitoring = false
+    var isSirenActive = false
+    var startSirenCount = 0
+    var stopSirenCount = 0
     var scheduledTimers: [FakeTimer] = []
 
     var now: TimeInterval { currentTime }
@@ -72,6 +75,16 @@ final class FakeSystemBoundary: SystemBoundary {
 
     func stopMonitoring() {
         isMonitoring = false
+    }
+
+    func startSiren() {
+        isSirenActive = true
+        startSirenCount += 1
+    }
+
+    func stopSiren() {
+        isSirenActive = false
+        stopSirenCount += 1
     }
 
     func advance(by seconds: TimeInterval) {
@@ -467,5 +480,85 @@ struct GuardCoordinatorTests {
         boundary.advance(by: 10)
         await coordinator.waitForPendingAlerts()
         #expect(boundary.sentAlerts.count == 1)
+    }
+
+    @Test func sirenDefaultsToOffAndStaysSilentOnAlertWhenDisabled() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        #expect(!coordinator.isSirenEnabled)
+
+        var changeCount = 0
+        coordinator.onChange = { changeCount += 1 }
+        coordinator.toggleSiren()
+        #expect(coordinator.isSirenEnabled)
+        #expect(changeCount == 1)
+
+        coordinator.setSirenEnabled(false)
+        #expect(!coordinator.isSirenEnabled)
+        #expect(changeCount == 2)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(!boundary.isSirenActive)
+        #expect(boundary.startSirenCount == 0)
+    }
+
+    @Test func sirenStartsOnAlertWhenEnabledAndStopsImmediatelyOnDisarm() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.setSirenEnabled(true)
+        coordinator.arm()
+        boundary.advance(by: 5)
+        #expect(!boundary.isSirenActive)
+
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(boundary.isSirenActive)
+        #expect(boundary.startSirenCount == 1)
+
+        boundary.simulateScreenUnlock()
+        #expect(coordinator.state == .disarmed)
+        #expect(!boundary.isSirenActive)
+        #expect(boundary.stopSirenCount == 1)
+    }
+
+    @Test func sendTestAlertDoesNotStartSirenEvenWhenEnabled() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.setSirenEnabled(true)
+        await coordinator.sendTestAlert().value
+
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(!boundary.isSirenActive)
+        #expect(boundary.startSirenCount == 0)
+    }
+
+    @Test func inputTriggerDoesNotStartSirenDuringUnexpiredGracePeriod() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.setSirenEnabled(true)
+        coordinator.arm()
+        boundary.advance(by: 5)
+
+        boundary.simulateTrigger(.input(.keyboard))
+        boundary.advance(by: 4)
+        #expect(!boundary.isSirenActive)
+        #expect(boundary.startSirenCount == 0)
+
+        boundary.simulateScreenUnlock()
+        await coordinator.waitForPendingAlerts()
+        #expect(coordinator.state == .disarmed)
+        #expect(!boundary.isSirenActive)
+        #expect(boundary.startSirenCount == 0)
     }
 }

@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import SimplicityFirstCore
 import Testing
@@ -104,5 +105,38 @@ struct LiveSystemBoundaryTests {
 
         // Quiet again -> no activity.
         #expect(tracker.update(keyboardIdle: 0.83, pointerIdle: 0.27, elapsed: 0.25) == nil)
+    }
+
+    @Test func localSirenSynthesizesValidDualToneAlarmBufferSilently() throws {
+        let buffer = try #require(LocalSirenPlayer.makeAlarmBuffer(sampleRate: 44_100))
+        let frameCount = Int(buffer.frameLength)
+        #expect(frameCount == 22_050)
+
+        let samples = try #require(buffer.floatChannelData?[0])
+        var maxAbs: Float = 0
+        for i in 0..<frameCount {
+            let value = samples[i]
+            #expect(value.isFinite)
+            #expect(value >= -1.0 && value <= 1.0)
+            maxAbs = max(maxAbs, abs(value))
+        }
+        #expect(maxAbs >= 0.9)
+
+        // Verify the two halves oscillate at distinct frequencies (dual-tone alarm).
+        func zeroCrossings(in range: Range<Int>) -> Int {
+            var crossings = 0
+            for i in (range.lowerBound + 1)..<range.upperBound {
+                if (samples[i - 1] < 0 && samples[i] >= 0) || (samples[i - 1] >= 0 && samples[i] < 0) {
+                    crossings += 1
+                }
+            }
+            return crossings
+        }
+
+        let half = frameCount / 2
+        let firstHalfCrossings = zeroCrossings(in: 0..<half)
+        let secondHalfCrossings = zeroCrossings(in: half..<frameCount)
+        #expect(firstHalfCrossings > 100)
+        #expect(secondHalfCrossings > firstHalfCrossings)
     }
 }

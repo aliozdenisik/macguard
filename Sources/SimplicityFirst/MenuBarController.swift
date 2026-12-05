@@ -8,6 +8,7 @@ final class MenuBarController: NSObject {
     private let statusHeaderItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let errorStatusItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let armActionItem = NSMenuItem(title: "Arm", action: nil, keyEquivalent: "")
+    private let sirenToggleItem = NSMenuItem(title: "Siren: Off", action: nil, keyEquivalent: "")
 
     init(coordinator: GuardCoordinator) {
         self.coordinator = coordinator
@@ -36,6 +37,10 @@ final class MenuBarController: NSObject {
         armActionItem.action = #selector(toggleArming)
         armActionItem.target = self
         menu.addItem(armActionItem)
+
+        sirenToggleItem.action = #selector(toggleSiren)
+        sirenToggleItem.target = self
+        menu.addItem(sirenToggleItem)
 
         menu.addItem(.separator())
 
@@ -100,6 +105,9 @@ final class MenuBarController: NSObject {
         } else {
             errorStatusItem.isHidden = true
         }
+
+        sirenToggleItem.state = coordinator.isSirenEnabled ? .on : .off
+        sirenToggleItem.title = coordinator.isSirenEnabled ? "Siren: On" : "Siren: Off"
     }
 
     @objc private func toggleArming() {
@@ -111,6 +119,10 @@ final class MenuBarController: NSObject {
         case .armed, .gracePeriod:
             break
         }
+    }
+
+    @objc private func toggleSiren() {
+        coordinator.toggleSiren()
     }
 
     @objc private func copyTopic() {

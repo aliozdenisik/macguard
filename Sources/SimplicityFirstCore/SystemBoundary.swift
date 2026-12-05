@@ -101,4 +101,6 @@ public protocol SystemBoundary: AnyObject {
     func lockScreen()
     func startMonitoring()
     func stopMonitoring()
+    func startSiren()
+    func stopSiren()
 }
