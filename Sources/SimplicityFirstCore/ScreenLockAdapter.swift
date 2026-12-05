@@ -6,18 +6,22 @@ public enum ScreenLocker {
     private static let symbolName = "SACLockScreenImmediate"
 
     public static func isAvailable() -> Bool {
-        guard let handle = dlopen(loginFrameworkPath, RTLD_LAZY) else { return false }
-        defer { dlclose(handle) }
-        return dlsym(handle, symbolName) != nil
+        withLockSymbol { _ in true } ?? false
     }
 
     public static func lockScreen() {
-        guard let handle = dlopen(loginFrameworkPath, RTLD_LAZY) else { return }
+        withLockSymbol { symbol in
+            typealias LockFunction = @convention(c) () -> Void
+            unsafeBitCast(symbol, to: LockFunction.self)()
+        }
+    }
+
+    @discardableResult
+    private static func withLockSymbol<T>(_ body: (UnsafeMutableRawPointer) -> T) -> T? {
+        guard let handle = dlopen(loginFrameworkPath, RTLD_LAZY) else { return nil }
         defer { dlclose(handle) }
-        guard let symbol = dlsym(handle, symbolName) else { return }
-        typealias LockFunction = @convention(c) () -> Void
-        let lock = unsafeBitCast(symbol, to: LockFunction.self)
-        lock()
+        guard let symbol = dlsym(handle, symbolName) else { return nil }
+        return body(symbol)
     }
 }
 

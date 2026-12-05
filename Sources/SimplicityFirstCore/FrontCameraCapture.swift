@@ -27,14 +27,20 @@ public enum FrontCameraCapture {
         return smallest
     }
 
-    public static func capture(timeout: TimeInterval = 2) async -> Data? {
+    public static func capture(
+        timeout: TimeInterval = 2,
+        allowPermissionPrompt: Bool = false,
+        authorizationStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
+    ) async -> Data? {
         guard timeout > 0 else { return nil }
 
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        switch authorizationStatus {
         case .authorized:
             break
         case .notDetermined:
-            guard await AVCaptureDevice.requestAccess(for: .video) else { return nil }
+            guard allowPermissionPrompt, await AVCaptureDevice.requestAccess(for: .video) else {
+                return nil
+            }
         case .denied, .restricted:
             return nil
         @unknown default:

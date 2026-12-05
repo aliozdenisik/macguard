@@ -10,6 +10,12 @@ public final class MotionAndLidMonitor {
         case lidAngle
     }
 
+    private static let spuSensors: [(usagePage: Int, usage: Int, kind: SensorKind)] = [
+        (0xFF00, 0x03, .accel),
+        (0xFF00, 0x09, .gyro),
+        (0x0020, 0x008A, .lidAngle),
+    ]
+
     private final class SensorRegistration: @unchecked Sendable {
         weak var monitor: MotionAndLidMonitor?
         let kind: SensorKind
@@ -58,11 +64,9 @@ public final class MotionAndLidMonitor {
         wokeSPU = true
 
         let hidManager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
-        let matching: [[String: Any]] = [
-            [kIOHIDTransportKey: "SPU", kIOHIDPrimaryUsagePageKey: 0xFF00, kIOHIDPrimaryUsageKey: 0x03],
-            [kIOHIDTransportKey: "SPU", kIOHIDPrimaryUsagePageKey: 0xFF00, kIOHIDPrimaryUsageKey: 0x09],
-            [kIOHIDTransportKey: "SPU", kIOHIDPrimaryUsagePageKey: 0x0020, kIOHIDPrimaryUsageKey: 0x008A],
-        ]
+        let matching: [[String: Any]] = Self.spuSensors.map {
+            [kIOHIDTransportKey: "SPU", kIOHIDPrimaryUsagePageKey: $0.usagePage, kIOHIDPrimaryUsageKey: $0.usage]
+        }
         IOHIDManagerSetDeviceMatchingMultiple(hidManager, matching as CFArray)
 
         guard IOHIDManagerOpen(hidManager, IOOptionBits(kIOHIDOptionsTypeNone)) == kIOReturnSuccess else {
@@ -158,14 +162,12 @@ public final class MotionAndLidMonitor {
     }
 
     private static func sensorKind(for device: IOHIDDevice) -> SensorKind? {
-        let usagePage = (IOHIDDeviceGetProperty(device, kIOHIDPrimaryUsagePageKey as CFString) as? NSNumber)?.intValue
-        let usage = (IOHIDDeviceGetProperty(device, kIOHIDPrimaryUsageKey as CFString) as? NSNumber)?.intValue
-        switch (usagePage, usage) {
-        case (0xFF00, 0x03): return .accel
-        case (0xFF00, 0x09): return .gyro
-        case (0x0020, 0x008A): return .lidAngle
-        default: return nil
+        guard let usagePage = (IOHIDDeviceGetProperty(device, kIOHIDPrimaryUsagePageKey as CFString) as? NSNumber)?.intValue,
+              let usage = (IOHIDDeviceGetProperty(device, kIOHIDPrimaryUsageKey as CFString) as? NSNumber)?.intValue
+        else {
+            return nil
         }
+        return spuSensors.first { $0.usagePage == usagePage && $0.usage == usage }?.kind
     }
 
     private static func readLidAngleFeatureReport(_ device: IOHIDDevice) -> Int? {

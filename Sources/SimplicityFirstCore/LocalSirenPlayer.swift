@@ -32,7 +32,7 @@ public final class LocalSirenPlayer {
         let player = AVAudioPlayerNode()
         let sampleRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
         let resolvedRate = sampleRate > 0 ? sampleRate : 44_100
-        guard let buffer = Self.makeAlarmBuffer(sampleRate: resolvedRate) else { return }
+        guard let buffer = Self.makeSirenBuffer(sampleRate: resolvedRate) else { return }
 
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: buffer.format)
@@ -63,7 +63,7 @@ public final class LocalSirenPlayer {
         engine = nil
     }
 
-    public static func makeAlarmBuffer(sampleRate: Double = 44_100) -> AVAudioPCMBuffer? {
+    public static func makeSirenBuffer(sampleRate: Double = 44_100) -> AVAudioPCMBuffer? {
         guard sampleRate > 0 else { return nil }
         let frameCount = AVAudioFrameCount(sampleRate * cycleDurationSeconds)
         guard frameCount > 0,
@@ -120,68 +120,56 @@ public final class LocalSirenPlayer {
         )
         guard status == noErr, deviceID != kAudioObjectUnknown else { return }
 
-        var unmute: UInt32 = 0
-        var muteAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioObjectPropertyScopeOutput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        if isPropertySettable(deviceID: deviceID, address: &muteAddress) {
-            AudioObjectSetPropertyData(
-                deviceID,
-                &muteAddress,
-                0,
-                nil,
-                UInt32(MemoryLayout<UInt32>.size),
-                &unmute
-            )
-        }
-
-        var maxVolume: Float32 = 1.0
-        var virtualVolumeAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
-            mScope: kAudioObjectPropertyScopeOutput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        if isPropertySettable(deviceID: deviceID, address: &virtualVolumeAddress) {
-            AudioObjectSetPropertyData(
-                deviceID,
-                &virtualVolumeAddress,
-                0,
-                nil,
-                UInt32(MemoryLayout<Float32>.size),
-                &maxVolume
-            )
+        setAudioProperty(deviceID: deviceID, selector: kAudioDevicePropertyMute, value: UInt32(0))
+        if setAudioProperty(
+            deviceID: deviceID,
+            selector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+            value: Float32(1.0)
+        ) {
             return
         }
 
         // Fallback for output devices that expose per-channel scalar volume instead of virtual main volume.
         for element: AudioObjectPropertyElement in [kAudioObjectPropertyElementMain, 1, 2] {
-            var scalarAddress = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyVolumeScalar,
-                mScope: kAudioObjectPropertyScopeOutput,
-                mElement: element
+            setAudioProperty(
+                deviceID: deviceID,
+                selector: kAudioDevicePropertyVolumeScalar,
+                element: element,
+                value: Float32(1.0)
             )
-            if isPropertySettable(deviceID: deviceID, address: &scalarAddress) {
-                AudioObjectSetPropertyData(
-                    deviceID,
-                    &scalarAddress,
-                    0,
-                    nil,
-                    UInt32(MemoryLayout<Float32>.size),
-                    &maxVolume
-                )
-            }
         }
     }
 
-    private static func isPropertySettable(
+    @discardableResult
+    private static func setAudioProperty<T>(
         deviceID: AudioDeviceID,
-        address: inout AudioObjectPropertyAddress
+        selector: AudioObjectPropertySelector,
+        element: AudioObjectPropertyElement = kAudioObjectPropertyElementMain,
+        value: T
     ) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: selector,
+            mScope: kAudioObjectPropertyScopeOutput,
+            mElement: element
+        )
         guard AudioObjectHasProperty(deviceID, &address) else { return false }
         var settable: DarwinBoolean = false
-        let status = AudioObjectIsPropertySettable(deviceID, &address, &settable)
-        return status == noErr && settable.boolValue
+        guard AudioObjectIsPropertySettable(deviceID, &address, &settable) == noErr,
+              settable.boolValue
+        else {
+            return false
+        }
+        withUnsafeBytes(of: value) { bytes in
+            guard let baseAddress = bytes.baseAddress else { return }
+            AudioObjectSetPropertyData(
+                deviceID,
+                &address,
+                0,
+                nil,
+                UInt32(bytes.count),
+                baseAddress
+            )
+        }
+        return true
     }
 }

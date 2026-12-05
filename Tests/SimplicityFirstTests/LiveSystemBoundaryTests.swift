@@ -113,6 +113,25 @@ struct LiveSystemBoundaryTests {
         #expect(captured == expectedBytes)
     }
 
+    @Test func unpromptedOrUnauthorizedCameraFallsBackImmediatelyToTextOnlyAlert() async {
+        for status: AVAuthorizationStatus in [.notDetermined, .denied, .restricted] {
+            let result = await FrontCameraCapture.capture(timeout: 2, authorizationStatus: status)
+            #expect(result == nil)
+        }
+
+        let boundary = FakeSystemBoundary()
+        boundary.snapshotProvider = { timeout in
+            await FrontCameraCapture.capture(timeout: timeout, authorizationStatus: .notDetermined)
+        }
+        let coordinator = GuardCoordinator(boundary: boundary)
+        await coordinator.dispatchAlert(reason: "Physical movement detected").value
+
+        #expect(boundary.sentAlerts.count == 1)
+        #expect(boundary.sentAlerts[0].payload.priority == 5)
+        #expect(boundary.sentAlerts[0].payload.attachment == nil)
+        #expect(boundary.sentAlerts[0].payload.message == "Physical movement detected")
+    }
+
     @Test func inputActivityTrackerDetectsKeyboardAndPointerActivityWithoutFalsePositives() {
         var tracker = InputActivityTracker(initialKeyboardIdle: 5.0, initialPointerIdle: 5.0)
 
@@ -135,8 +154,8 @@ struct LiveSystemBoundaryTests {
         #expect(tracker.update(keyboardIdle: 0.83, pointerIdle: 0.27, elapsed: 0.25) == nil)
     }
 
-    @Test func localSirenSynthesizesValidDualToneAlarmBufferSilently() throws {
-        let buffer = try #require(LocalSirenPlayer.makeAlarmBuffer(sampleRate: 44_100))
+    @Test func localSirenSynthesizesValidDualToneSirenBufferSilently() throws {
+        let buffer = try #require(LocalSirenPlayer.makeSirenBuffer(sampleRate: 44_100))
         let frameCount = Int(buffer.frameLength)
         #expect(frameCount == 22_050)
 
@@ -150,7 +169,7 @@ struct LiveSystemBoundaryTests {
         }
         #expect(maxAbs >= 0.9)
 
-        // Verify the two halves oscillate at distinct frequencies (dual-tone alarm).
+        // Verify the two halves oscillate at distinct frequencies (dual-tone siren).
         func zeroCrossings(in range: Range<Int>) -> Int {
             var crossings = 0
             for i in (range.lowerBound + 1)..<range.upperBound {

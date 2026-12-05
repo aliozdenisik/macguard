@@ -47,6 +47,7 @@ public final class InputActivityMonitor {
 
     public init() {}
 
+    // shortcut: polls CGEventSource idle times to avoid Accessibility/Input Monitoring TCC prompts and never inspect keycodes; upgrade to IOHIDManager keyboard/pointer callbacks if locked-screen smoke test shows idle times freeze while locked.
     public static func currentIdleTimes() -> (keyboard: TimeInterval, pointer: TimeInterval) {
         let keyboardIdle = min(
             CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown),

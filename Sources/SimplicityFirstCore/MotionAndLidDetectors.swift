@@ -41,29 +41,28 @@ public struct MotionDetector: Sendable {
             accelBaseline = sample
             return false
         }
-        if sample.distance(to: baseline) >= Self.accelDeltaThresholdG {
-            accelExceedCount += 1
-            if accelExceedCount >= Self.requiredConsecutiveSamples {
-                accelExceedCount = 0
-                return true
-            }
-        } else {
-            accelExceedCount = 0
-        }
-        return false
+        return Self.recordSample(
+            exceedsThreshold: sample.distance(to: baseline) >= Self.accelDeltaThresholdG,
+            count: &accelExceedCount
+        )
     }
 
     public mutating func processGyro(_ sample: Vector3) -> Bool {
-        if sample.magnitude >= Self.gyroRateThresholdDegPerSec {
-            gyroExceedCount += 1
-            if gyroExceedCount >= Self.requiredConsecutiveSamples {
-                gyroExceedCount = 0
-                return true
-            }
-        } else {
-            gyroExceedCount = 0
+        Self.recordSample(
+            exceedsThreshold: sample.magnitude >= Self.gyroRateThresholdDegPerSec,
+            count: &gyroExceedCount
+        )
+    }
+
+    private static func recordSample(exceedsThreshold: Bool, count: inout Int) -> Bool {
+        guard exceedsThreshold else {
+            count = 0
+            return false
         }
-        return false
+        count += 1
+        guard count >= requiredConsecutiveSamples else { return false }
+        count = 0
+        return true
     }
 }
 
