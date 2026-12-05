@@ -3,12 +3,37 @@ import SimplicityFirstCore
 import Testing
 
 @MainActor
+final class FakeTimer: CancellableTimer {
+    let fireTime: TimeInterval
+    let action: @MainActor () -> Void
+    var isCancelled = false
+
+    init(fireTime: TimeInterval, action: @escaping @MainActor () -> Void) {
+        self.fireTime = fireTime
+        self.action = action
+    }
+
+    func cancel() {
+        isCancelled = true
+    }
+}
+
+@MainActor
 final class FakeSystemBoundary: SystemBoundary {
     var storedTopic: String?
     var storedAccessToken: String?
     var sentAlerts: [(topic: String, accessToken: String?, payload: AlertPayload)] = []
     var sendAlertError: Error?
     var sendAlertDelay: Duration?
+
+    var currentTime: TimeInterval = 0
+    var onScreenUnlocked: (@MainActor () -> Void)?
+    var onTrigger: (@MainActor (GuardTrigger) -> Void)?
+    var lockScreenCount = 0
+    var isMonitoring = false
+    var scheduledTimers: [FakeTimer] = []
+
+    var now: TimeInterval { currentTime }
 
     func loadTopic() -> String? { storedTopic }
 
@@ -26,6 +51,48 @@ final class FakeSystemBoundary: SystemBoundary {
             throw error
         }
         sentAlerts.append((topic: topic, accessToken: accessToken, payload: payload))
+    }
+
+    func scheduleTimer(
+        after seconds: TimeInterval,
+        action: @escaping @MainActor () -> Void
+    ) -> any CancellableTimer {
+        let timer = FakeTimer(fireTime: currentTime + seconds, action: action)
+        scheduledTimers.append(timer)
+        return timer
+    }
+
+    func lockScreen() {
+        lockScreenCount += 1
+    }
+
+    func startMonitoring() {
+        isMonitoring = true
+    }
+
+    func stopMonitoring() {
+        isMonitoring = false
+    }
+
+    func advance(by seconds: TimeInterval) {
+        let targetTime = currentTime + seconds
+        while let nextIndex = scheduledTimers.enumerated()
+            .filter({ !$0.element.isCancelled && $0.element.fireTime <= targetTime })
+            .min(by: { $0.element.fireTime < $1.element.fireTime })?.offset
+        {
+            let timer = scheduledTimers.remove(at: nextIndex)
+            currentTime = timer.fireTime
+            timer.action()
+        }
+        currentTime = targetTime
+    }
+
+    func simulateScreenUnlock() {
+        onScreenUnlocked?()
+    }
+
+    func simulateTrigger(_ trigger: GuardTrigger) {
+        onTrigger?(trigger)
     }
 }
 
@@ -119,5 +186,168 @@ struct GuardCoordinatorTests {
         await coordinator.sendTestAlert().value
         #expect(coordinator.lastAlertError == nil)
         #expect(boundary.sentAlerts.count == 1)
+    }
+
+    @Test func armingStarts5SecondCountdownLocksScreenAndEntersArmed() {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        #expect(coordinator.state == .arming(remainingSeconds: 5))
+        #expect(boundary.lockScreenCount == 0)
+        #expect(!boundary.isMonitoring)
+
+        boundary.advance(by: 2)
+        #expect(coordinator.state == .arming(remainingSeconds: 3))
+        #expect(boundary.lockScreenCount == 0)
+
+        boundary.advance(by: 2.9)
+        #expect(coordinator.state == .arming(remainingSeconds: 1))
+        #expect(boundary.lockScreenCount == 0)
+
+        boundary.advance(by: 0.1)
+        #expect(coordinator.state == .armed)
+        #expect(boundary.lockScreenCount == 1)
+        #expect(boundary.isMonitoring)
+    }
+
+    @Test func cancelingArmingReturnsToDisarmedWithoutLockingOrMonitoring() {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 2)
+        #expect(coordinator.state == .arming(remainingSeconds: 3))
+
+        coordinator.cancelArming()
+        #expect(coordinator.state == .disarmed)
+
+        boundary.advance(by: 10)
+        #expect(coordinator.state == .disarmed)
+        #expect(boundary.lockScreenCount == 0)
+        #expect(!boundary.isMonitoring)
+    }
+
+    @Test func unlockingWhileArmedTransitionsToDisarmedAndStopsMonitoring() {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        #expect(coordinator.state == .armed)
+        #expect(boundary.isMonitoring)
+
+        boundary.simulateScreenUnlock()
+        #expect(coordinator.state == .disarmed)
+        #expect(!boundary.isMonitoring)
+    }
+
+    @Test func unlockingDuringArmingCancelsCountdownWithoutLocking() {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 2)
+        #expect(coordinator.state == .arming(remainingSeconds: 3))
+
+        boundary.simulateScreenUnlock()
+        #expect(coordinator.state == .disarmed)
+
+        boundary.advance(by: 10)
+        #expect(coordinator.state == .disarmed)
+        #expect(boundary.lockScreenCount == 0)
+        #expect(!boundary.isMonitoring)
+    }
+
+    @Test func powerDisconnectWhileArmedImmediatelyDispatchesPriority5Alert() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        #expect(coordinator.state == .armed)
+
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(boundary.sentAlerts.count == 1)
+        let sent = boundary.sentAlerts[0]
+        #expect(sent.topic == coordinator.topic)
+        #expect(sent.payload.priority == 5)
+        #expect(sent.payload.message == InstantTriggerReason.powerDisconnect.alertDescription)
+    }
+
+    @Test func triggersWhileDisarmedOrArmingAreIgnored() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        coordinator.arm()
+        boundary.advance(by: 2)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+
+        #expect(boundary.sentAlerts.isEmpty)
+    }
+
+    @Test func alertFailureOnPowerDisconnectDoesNotBlockGuardLifecycle() async {
+        let boundary = FakeSystemBoundary()
+        boundary.sendAlertError = URLError(.timedOut)
+        boundary.sendAlertDelay = .milliseconds(20)
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+
+        // Unlocking immediately disarms while the failing alert request is still in flight.
+        boundary.simulateScreenUnlock()
+        #expect(coordinator.state == .disarmed)
+        #expect(!boundary.isMonitoring)
+
+        await coordinator.waitForPendingAlerts()
+        #expect(coordinator.lastAlertError != nil)
+        #expect(coordinator.state == .disarmed)
+    }
+
+    @Test func alertCooldownSuppressesDuplicatesWithin10SecondsAndFiresFreshAlertAfter10Seconds() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+
+        boundary.advance(by: 9.9)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+
+        boundary.advance(by: 0.1)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 2)
+    }
+
+    @Test func disarmingResetsAlertCooldownForNextArmedSession() async {
+        let boundary = FakeSystemBoundary()
+        let coordinator = GuardCoordinator(boundary: boundary)
+
+        coordinator.arm()
+        boundary.advance(by: 5)
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 1)
+
+        boundary.simulateScreenUnlock()
+        coordinator.arm()
+        boundary.advance(by: 5)
+        // Only 5s have elapsed since the previous alert, but disarming cleared cooldown.
+        boundary.simulateTrigger(.instant(.powerDisconnect))
+        await coordinator.waitForPendingAlerts()
+        #expect(boundary.sentAlerts.count == 2)
     }
 }

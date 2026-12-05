@@ -2,7 +2,13 @@ import Foundation
 
 @MainActor
 public final class GuardCoordinator {
+    private static let armingDelaySeconds = 5
+    private static let alertCooldownSeconds: TimeInterval = 10
+
     private let boundary: any SystemBoundary
+    private var armingTimer: (any CancellableTimer)?
+    private var lastAlertTime: TimeInterval?
+    private var lastAlertTask: Task<Void, Never>?
 
     public private(set) var state: GuardState = .disarmed
     public let topic: String
@@ -18,6 +24,13 @@ public final class GuardCoordinator {
             boundary.saveTopic(generated)
             self.topic = generated
         }
+
+        boundary.onScreenUnlocked = { [weak self] in
+            self?.handleScreenUnlocked()
+        }
+        boundary.onTrigger = { [weak self] trigger in
+            self?.handleTrigger(trigger)
+        }
     }
 
     public var hasAccessToken: Bool {
@@ -30,6 +43,75 @@ public final class GuardCoordinator {
         let normalized = (trimmed?.isEmpty ?? true) ? nil : trimmed
         boundary.saveAccessToken(normalized)
         onChange?()
+    }
+
+    public func arm() {
+        guard state == .disarmed else { return }
+        state = .arming(remainingSeconds: Self.armingDelaySeconds)
+        scheduleArmingTick()
+        onChange?()
+    }
+
+    public func cancelArming() {
+        guard case .arming = state else { return }
+        armingTimer?.cancel()
+        armingTimer = nil
+        state = .disarmed
+        onChange?()
+    }
+
+    private func handleScreenUnlocked() {
+        guard state != .disarmed else { return }
+        armingTimer?.cancel()
+        armingTimer = nil
+        lastAlertTime = nil
+        boundary.stopMonitoring()
+        state = .disarmed
+        onChange?()
+    }
+
+    private func handleTrigger(_ trigger: GuardTrigger) {
+        guard state == .armed else { return }
+        switch trigger {
+        case .instant(let reason):
+            fireAlertIfOutsideCooldown(reason: reason.alertDescription)
+        case .input:
+            break
+        }
+    }
+
+    private func fireAlertIfOutsideCooldown(reason: String) {
+        let now = boundary.now
+        if let lastAlertTime, now - lastAlertTime < Self.alertCooldownSeconds {
+            return
+        }
+        lastAlertTime = now
+        dispatchAlert(reason: reason)
+    }
+
+    private func scheduleArmingTick() {
+        armingTimer?.cancel()
+        armingTimer = boundary.scheduleTimer(after: 1) { [weak self] in
+            self?.handleArmingTick()
+        }
+    }
+
+    private func handleArmingTick() {
+        guard case .arming(let remaining) = state else { return }
+        if remaining > 1 {
+            state = .arming(remainingSeconds: remaining - 1)
+            scheduleArmingTick()
+        } else {
+            armingTimer = nil
+            state = .armed
+            boundary.lockScreen()
+            boundary.startMonitoring()
+        }
+        onChange?()
+    }
+
+    public func waitForPendingAlerts() async {
+        await lastAlertTask?.value
     }
 
     @discardableResult
@@ -47,7 +129,7 @@ public final class GuardCoordinator {
         let token = boundary.loadAccessToken()
         let boundary = self.boundary
 
-        return Task { [weak self] in
+        let task = Task { [weak self] in
             do {
                 try await boundary.sendAlert(topic: topic, accessToken: token, payload: payload)
                 self?.lastAlertError = nil
@@ -56,5 +138,7 @@ public final class GuardCoordinator {
             }
             self?.onChange?()
         }
+        lastAlertTask = task
+        return task
     }
 }

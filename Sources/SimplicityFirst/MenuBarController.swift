@@ -7,6 +7,7 @@ final class MenuBarController: NSObject {
     private let statusItem: NSStatusItem
     private let statusHeaderItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let errorStatusItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let armActionItem = NSMenuItem(title: "Arm", action: nil, keyEquivalent: "")
 
     init(coordinator: GuardCoordinator) {
         self.coordinator = coordinator
@@ -32,6 +33,12 @@ final class MenuBarController: NSObject {
 
         menu.addItem(.separator())
 
+        armActionItem.action = #selector(toggleArming)
+        armActionItem.target = self
+        menu.addItem(armActionItem)
+
+        menu.addItem(.separator())
+
         let copyItem = NSMenuItem(title: "Copy Topic", action: #selector(copyTopic), keyEquivalent: "")
         copyItem.target = self
         menu.addItem(copyItem)
@@ -53,11 +60,32 @@ final class MenuBarController: NSObject {
         let stateTitle = coordinator.state.displayTitle
         statusHeaderItem.title = "Status: \(stateTitle)"
 
+        let symbolName: String
+        let buttonTitle: String
+        switch coordinator.state {
+        case .disarmed:
+            symbolName = "shield"
+            buttonTitle = ""
+            armActionItem.title = "Arm"
+            armActionItem.isEnabled = true
+        case .arming(let remainingSeconds):
+            symbolName = "shield.lefthalf.filled"
+            buttonTitle = " \(remainingSeconds)"
+            armActionItem.title = "Cancel Arming"
+            armActionItem.isEnabled = true
+        case .armed:
+            symbolName = "shield.fill"
+            buttonTitle = ""
+            armActionItem.title = "Armed (Unlock macOS to Disarm)"
+            armActionItem.isEnabled = false
+        }
+
         if let button = statusItem.button {
             button.image = NSImage(
-                systemSymbolName: "shield",
+                systemSymbolName: symbolName,
                 accessibilityDescription: "Simplicity First — \(stateTitle)"
             )
+            button.title = buttonTitle
             button.toolTip = "Simplicity First: \(stateTitle)"
         }
 
@@ -66,6 +94,17 @@ final class MenuBarController: NSObject {
             errorStatusItem.isHidden = false
         } else {
             errorStatusItem.isHidden = true
+        }
+    }
+
+    @objc private func toggleArming() {
+        switch coordinator.state {
+        case .disarmed:
+            coordinator.arm()
+        case .arming:
+            coordinator.cancelArming()
+        case .armed:
+            break
         }
     }
 

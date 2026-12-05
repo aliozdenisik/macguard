@@ -2,12 +2,45 @@ import Foundation
 
 public enum GuardState: Equatable, Sendable {
     case disarmed
+    case arming(remainingSeconds: Int)
+    case armed
 
     public var displayTitle: String {
         switch self {
         case .disarmed: "Disarmed"
+        case .arming(let seconds): "Arming (\(seconds)s)"
+        case .armed: "Armed"
         }
     }
+}
+
+public enum InstantTriggerReason: String, Equatable, Sendable {
+    case powerDisconnect
+    case motion
+    case lidAngle
+
+    public var alertDescription: String {
+        switch self {
+        case .powerDisconnect: "Power adapter disconnected"
+        case .motion: "Physical movement detected"
+        case .lidAngle: "Laptop lid angle changed"
+        }
+    }
+}
+
+public enum InputTriggerSource: String, Equatable, Sendable {
+    case keyboard
+    case pointer
+}
+
+public enum GuardTrigger: Equatable, Sendable {
+    case instant(InstantTriggerReason)
+    case input(InputTriggerSource)
+}
+
+@MainActor
+public protocol CancellableTimer: AnyObject {
+    func cancel()
 }
 
 public struct AlertPayload: Equatable, Sendable {
@@ -46,9 +79,17 @@ public struct AlertPayload: Equatable, Sendable {
 /// Downstream tickets extend this protocol for timers, lock/unlock, triggers, camera, and siren.
 @MainActor
 public protocol SystemBoundary: AnyObject {
+    var now: TimeInterval { get }
+    var onScreenUnlocked: (@MainActor () -> Void)? { get set }
+    var onTrigger: (@MainActor (GuardTrigger) -> Void)? { get set }
+
     func loadTopic() -> String?
     func saveTopic(_ topic: String)
     func loadAccessToken() -> String?
     func saveAccessToken(_ token: String?)
     func sendAlert(topic: String, accessToken: String?, payload: AlertPayload) async throws
+    func scheduleTimer(after seconds: TimeInterval, action: @escaping @MainActor () -> Void) -> any CancellableTimer
+    func lockScreen()
+    func startMonitoring()
+    func stopMonitoring()
 }

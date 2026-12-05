@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] Lock-screen trigger and `com.apple.screenIsUnlocked` notification compatibility are validated on the target Mac (`Mac17,3`, macOS 27.0.1).
-- [ ] Clicking **Arm** in the menu bar starts a 5-second **Arming Delay** with a clear menu bar indicator and a **Cancel Arming** action; canceling returns to **Disarmed** without locking the screen.
-- [ ] When the 5-second **Arming Delay** completes, macOS locks the screen and the app enters **Armed** (reflected in the menu bar icon).
-- [ ] Unlocking macOS (Touch ID or system password) automatically transitions the app to **Disarmed** and cancels any active timers.
-- [ ] Disconnecting the MacBook power adapter while **Armed** fires an **Instant Trigger**, immediately dispatching a priority `5` **Alert** via `ntfy.sh` without blocking the guard lifecycle on network errors.
-- [ ] **Alert Cooldown** suppresses duplicate alerts within 10 seconds of a fired **Alert**, and dispatches a fresh **Alert** if triggers continue after 10 seconds.
-- [ ] Does not create `IOPMAssertion` or manage macOS sleep behavior (delegated to Amphetamine).
-- [ ] Automated `swift test` suite via `SystemBoundary` verifies: Arming Delay completion and cancellation, automatic disarm on unlock, immediate power-disconnect firing, 10-second Alert Cooldown behavior, and non-blocking alert failure handling.
+- [x] Lock-screen trigger and `com.apple.screenIsUnlocked` notification compatibility are validated on the target Mac (`Mac17,3`, macOS 27.0.1).
+- [x] Clicking **Arm** in the menu bar starts a 5-second **Arming Delay** with a clear menu bar indicator and a **Cancel Arming** action; canceling returns to **Disarmed** without locking the screen.
+- [x] When the 5-second **Arming Delay** completes, macOS locks the screen and the app enters **Armed** (reflected in the menu bar icon).
+- [x] Unlocking macOS (Touch ID or system password) automatically transitions the app to **Disarmed** and cancels any active timers.
+- [x] Disconnecting the MacBook power adapter while **Armed** fires an **Instant Trigger**, immediately dispatching a priority `5` **Alert** via `ntfy.sh` without blocking the guard lifecycle on network errors.
+- [x] **Alert Cooldown** suppresses duplicate alerts within 10 seconds of a fired **Alert**, and dispatches a fresh **Alert** if triggers continue after 10 seconds.
+- [x] Does not create `IOPMAssertion` or manage macOS sleep behavior (delegated to Amphetamine).
+- [x] Automated `swift test` suite via `SystemBoundary` verifies: Arming Delay completion and cancellation, automatic disarm on unlock, immediate power-disconnect firing, 10-second Alert Cooldown behavior, and non-blocking alert failure handling.
