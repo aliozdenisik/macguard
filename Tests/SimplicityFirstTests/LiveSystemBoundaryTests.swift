@@ -36,4 +36,51 @@ struct LiveSystemBoundaryTests {
         boundary.saveAccessToken(nil)
         #expect(boundary.loadAccessToken() == nil)
     }
+
+    @Test func sacLockScreenImmediateSymbolIsAvailable() {
+        // Verifies SACLockScreenImmediate resolves on this Mac without actually locking the screen.
+        #expect(ScreenLocker.isAvailable())
+    }
+
+    @Test func screenUnlockObserverForwardsUnlockNotificationToBoundary() async {
+        let localCenter = NotificationCenter()
+        let boundary = LiveSystemBoundary(
+            defaults: UserDefaults(suiteName: "com.simplicityfirst.tests.\(UUID().uuidString)")!,
+            tokenStore: KeychainTokenStore(service: "com.simplicityfirst.tests.\(UUID().uuidString)", account: "test"),
+            ntfyClient: NtfyClient(),
+            unlockNotificationCenter: localCenter
+        )
+
+        var unlockedCount = 0
+        boundary.onScreenUnlocked = {
+            unlockedCount += 1
+        }
+
+        localCenter.post(name: ScreenUnlockObserver.screenIsUnlockedNotification, object: nil)
+        await Task.yield()
+
+        #expect(unlockedCount == 1)
+    }
+
+    @Test func powerSourceTrackerOnlyFiresOnACToBatteryTransition() {
+        var pluggedIn = PowerSourceTracker(initiallyOnACPower: true)
+        let stayOnAC = pluggedIn.update(isOnACPower: true)
+        let unplugged = pluggedIn.update(isOnACPower: false)
+        let stayOnBattery = pluggedIn.update(isOnACPower: false)
+        let reconnected = pluggedIn.update(isOnACPower: true)
+        let unpluggedAgain = pluggedIn.update(isOnACPower: false)
+        #expect(!stayOnAC)
+        #expect(unplugged)
+        #expect(!stayOnBattery)
+        #expect(!reconnected)
+        #expect(unpluggedAgain)
+
+        var onBattery = PowerSourceTracker(initiallyOnACPower: false)
+        let batteryTick = onBattery.update(isOnACPower: false)
+        let pluggedInLater = onBattery.update(isOnACPower: true)
+        let unpluggedLater = onBattery.update(isOnACPower: false)
+        #expect(!batteryTick)
+        #expect(!pluggedInLater)
+        #expect(unpluggedLater)
+    }
 }
