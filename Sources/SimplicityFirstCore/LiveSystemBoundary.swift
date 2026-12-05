@@ -25,6 +25,7 @@ public final class LiveSystemBoundary: SystemBoundary {
     private let defaults: UserDefaults
     private let tokenStore: KeychainTokenStore
     private let ntfyClient: NtfyClient
+    private let cameraCapture: @Sendable (TimeInterval) async -> Data?
     private let powerMonitor: PowerDisconnectMonitor
     private var unlockObserver: ScreenUnlockObserver?
 
@@ -39,11 +40,15 @@ public final class LiveSystemBoundary: SystemBoundary {
         defaults: UserDefaults = .standard,
         tokenStore: KeychainTokenStore = KeychainTokenStore(),
         ntfyClient: NtfyClient = NtfyClient(),
-        unlockNotificationCenter: NotificationCenter = DistributedNotificationCenter.default()
+        unlockNotificationCenter: NotificationCenter = DistributedNotificationCenter.default(),
+        cameraCapture: @escaping @Sendable (TimeInterval) async -> Data? = { timeout in
+            await FrontCameraCapture.capture(timeout: timeout)
+        }
     ) {
         self.defaults = defaults
         self.tokenStore = tokenStore
         self.ntfyClient = ntfyClient
+        self.cameraCapture = cameraCapture
         self.powerMonitor = PowerDisconnectMonitor()
         self.unlockObserver = ScreenUnlockObserver(center: unlockNotificationCenter) { [weak self] in
             self?.onScreenUnlocked?()
@@ -68,6 +73,10 @@ public final class LiveSystemBoundary: SystemBoundary {
 
     public func sendAlert(topic: String, accessToken: String?, payload: AlertPayload) async throws {
         try await ntfyClient.send(topic: topic, accessToken: accessToken, payload: payload)
+    }
+
+    public func captureFrontCameraSnapshot(timeout: TimeInterval) async -> Data? {
+        await cameraCapture(timeout)
     }
 
     public func scheduleTimer(
