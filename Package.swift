@@ -25,7 +25,16 @@ let package = Package(
         .executableTarget(
             name: "SimplicityFirst",
             dependencies: ["SimplicityFirstCore"],
-            path: "Sources/SimplicityFirst"
+            path: "Sources/SimplicityFirst",
+            exclude: ["Info.plist"],
+            linkerSettings: [
+                .unsafeFlags([
+                    "-Xlinker", "-sectcreate",
+                    "-Xlinker", "__TEXT",
+                    "-Xlinker", "__info_plist",
+                    "-Xlinker", "Sources/SimplicityFirst/Info.plist",
+                ]),
+            ]
         ),
         .testTarget(
             name: "SimplicityFirstTests",

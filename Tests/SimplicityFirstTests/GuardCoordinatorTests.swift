@@ -28,6 +28,7 @@ final class FakeSystemBoundary: SystemBoundary {
     var sendAlertDelay: Duration?
     var snapshotProvider: (@MainActor (TimeInterval) async -> Data?)?
     var captureTimeouts: [TimeInterval] = []
+    var captureAllowPrompts: [Bool] = []
 
     var currentTime: TimeInterval = 0
     var onScreenUnlocked: (@MainActor () -> Void)?
@@ -62,8 +63,9 @@ final class FakeSystemBoundary: SystemBoundary {
         sentAlerts.append((topic: topic, accessToken: accessToken, payload: payload))
     }
 
-    func captureFrontCameraSnapshot(timeout: TimeInterval) async -> Data? {
+    func captureFrontCameraSnapshot(timeout: TimeInterval, allowPermissionPrompt: Bool) async -> Data? {
         captureTimeouts.append(timeout)
+        captureAllowPrompts.append(allowPermissionPrompt)
         return await snapshotProvider?(timeout)
     }
 

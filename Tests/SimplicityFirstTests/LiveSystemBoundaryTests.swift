@@ -104,13 +104,15 @@ struct LiveSystemBoundaryTests {
             defaults: UserDefaults(suiteName: "com.simplicityfirst.tests.\(UUID().uuidString)")!,
             tokenStore: KeychainTokenStore(service: "com.simplicityfirst.tests.\(UUID().uuidString)", account: "test"),
             ntfyClient: NtfyClient(),
-            cameraCapture: { timeout in
-                timeout == 2 ? expectedBytes : nil
+            cameraCapture: { timeout, allowPrompt in
+                (timeout == 2 && allowPrompt) ? expectedBytes : nil
             }
         )
 
-        let captured = await boundary.captureFrontCameraSnapshot(timeout: 2)
+        let captured = await boundary.captureFrontCameraSnapshot(timeout: 2, allowPermissionPrompt: true)
         #expect(captured == expectedBytes)
+        let deniedPrompt = await boundary.captureFrontCameraSnapshot(timeout: 2, allowPermissionPrompt: false)
+        #expect(deniedPrompt == nil)
     }
 
     @Test func unpromptedOrUnauthorizedCameraFallsBackImmediatelyToTextOnlyAlert() async {
@@ -128,6 +130,10 @@ struct LiveSystemBoundaryTests {
 
         #expect(boundary.sentAlerts.count == 1)
         #expect(boundary.sentAlerts[0].payload.priority == 5)
+        #expect(boundary.captureAllowPrompts == [false])
+
+        await coordinator.sendTestAlert().value
+        #expect(boundary.captureAllowPrompts == [false, true])
         #expect(boundary.sentAlerts[0].payload.attachment == nil)
         #expect(boundary.sentAlerts[0].payload.message == "Physical movement detected")
     }

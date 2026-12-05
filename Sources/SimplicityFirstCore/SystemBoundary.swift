@@ -119,7 +119,7 @@ public protocol SystemBoundary: AnyObject {
     func loadAccessToken() -> String?
     func saveAccessToken(_ token: String?)
     func sendAlert(topic: String, accessToken: String?, payload: AlertPayload) async throws
-    func captureFrontCameraSnapshot(timeout: TimeInterval) async -> Data?
+    func captureFrontCameraSnapshot(timeout: TimeInterval, allowPermissionPrompt: Bool) async -> Data?
     func scheduleTimer(after seconds: TimeInterval, action: @escaping @MainActor () -> Void) -> any CancellableTimer
     func lockScreen()
     func startMonitoring()

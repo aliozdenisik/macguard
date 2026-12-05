@@ -164,7 +164,7 @@ public final class GuardCoordinator {
 
     @discardableResult
     public func sendTestAlert() -> Task<Void, Never> {
-        dispatch(payload: .testAlert())
+        dispatch(payload: .testAlert(), allowPermissionPrompt: true)
     }
 
     @discardableResult
@@ -172,16 +172,19 @@ public final class GuardCoordinator {
         if isSirenEnabled {
             boundary.startSiren()
         }
-        return dispatch(payload: .securityAlert(reason: reason))
+        return dispatch(payload: .securityAlert(reason: reason), allowPermissionPrompt: false)
     }
 
-    private func dispatch(payload: AlertPayload) -> Task<Void, Never> {
+    private func dispatch(payload: AlertPayload, allowPermissionPrompt: Bool) -> Task<Void, Never> {
         let topic = self.topic
         let token = boundary.loadAccessToken()
         let boundary = self.boundary
 
         let task = Task { [weak self] in
-            let snapshot = await boundary.captureFrontCameraSnapshot(timeout: Self.cameraCaptureTimeoutSeconds)
+            let snapshot = await boundary.captureFrontCameraSnapshot(
+                timeout: Self.cameraCaptureTimeoutSeconds,
+                allowPermissionPrompt: allowPermissionPrompt
+            )
             do {
                 if let snapshot, !snapshot.isEmpty {
                     do {
