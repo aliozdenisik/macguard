@@ -57,11 +57,16 @@ public enum FrontCameraCapture {
 }
 
 private final class CaptureSessionRunner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    // Skip cold-start ISP frames while auto-exposure warms up (~0.35s at 30 fps).
+    private static let warmupFrameCount = 10
+
     // All mutable state is accessed exclusively on this serial queue.
     private let queue = DispatchQueue(label: "com.simplicityfirst.camera")
     private var session: AVCaptureSession?
     private var completion: (@Sendable (Data?) -> Void)?
     private var finished = false
+    private var framesSeen = 0
+    private var latestImage: CIImage?
 
     func start(timeout: TimeInterval, completion: @escaping @Sendable (Data?) -> Void) {
         queue.async {
@@ -94,7 +99,8 @@ private final class CaptureSessionRunner: NSObject, AVCaptureVideoDataOutputSamp
             self.session = session
 
             self.queue.asyncAfter(deadline: .now() + timeout) {
-                self.finish(with: nil)
+                let fallbackData = self.latestImage.flatMap { FrontCameraCapture.encodeJPEG(from: $0) }
+                self.finish(with: fallbackData)
             }
             session.startRunning()
         }
@@ -106,13 +112,17 @@ private final class CaptureSessionRunner: NSObject, AVCaptureVideoDataOutputSamp
         from connection: AVCaptureConnection
     ) {
         guard !finished, let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        framesSeen += 1
         let image = CIImage(cvPixelBuffer: pixelBuffer)
+        latestImage = image
+        guard framesSeen >= Self.warmupFrameCount else { return }
         finish(with: FrontCameraCapture.encodeJPEG(from: image))
     }
 
     private func finish(with data: Data?) {
         guard !finished else { return }
         finished = true
+        latestImage = nil
         session?.stopRunning()
         session = nil
         let callback = completion
